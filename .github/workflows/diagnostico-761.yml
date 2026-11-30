@@ -1,0 +1,21 @@
+name: Diagnostico ficha 761
+on:
+  push:
+    branches: [diagnostico-distribuicao-761]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install
+      - run: npm install --no-save --no-package-lock @firebase/rules-unit-testing@4.0.1
+      - run: npx --yes firebase-tools@13.35.1 emulators:exec --project demo-mb-referencias --only firestore 'node tests/diagnostico-761.cjs'
