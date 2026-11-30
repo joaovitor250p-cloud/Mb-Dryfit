@@ -18,4 +18,4 @@ jobs:
           java-version: '21'
       - run: npm install
       - run: npm install --no-save --no-package-lock @firebase/rules-unit-testing@4.0.1
-      - run: npx --yes firebase-tools@13.35.1 emulators:exec --project demo-mb-referencias --only firestore 'node tests/diagnostico-761.cjs'
+      - run: npx --yes firebase-tools@13.35.1 emulators:exec --project demo-mb-referencias --only firestore 'node tests/diagnostico-761.cjs && node --test tests/enfesto-permissions.integration.cjs'
