@@ -65,6 +65,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const [orderStatuses,setOrderStatuses]=useState<Record<string,string>>({});
  const [orderStatusByOc,setOrderStatusByOc]=useState<Record<string,string>>({});
  const [orderStatusesReady,setOrderStatusesReady]=useState(false);
+ const [deliveredTotals,setDeliveredTotals]=useState({orders:0,pieces:0});
  const [phaseFilter,setPhaseFilter]=useState<'all'|'enfesto'|'office'|'done'>('all');
  const referenceOptions=useMemo(()=>[...new Set(catalogModels.map(m=>normalizeReferenceNumber(m.reference)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true})),[catalogModels]);
  const referenceMatch=lookupReference(catalogModels,form.reference);
@@ -125,6 +126,8 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
    setOrderOcs(snapshot.docs.map(item=>String(item.data().oc||'')));
    setOrderStatuses(Object.fromEntries(snapshot.docs.map(item=>[item.id,String(item.data().status||'').trim().toUpperCase()])));
    setOrderStatusByOc(Object.fromEntries(snapshot.docs.map(item=>[normalizeOcNumber(String(item.data().oc||'')),String(item.data().status||'').trim().toUpperCase()])));
+    const delivered=snapshot.docs.filter(item=>String(item.data().status||'').trim().toUpperCase()==='ENTREGUE');
+    setDeliveredTotals({orders:delivered.length,pieces:delivered.reduce((total,item)=>{const value=Number(item.data().qty);return total+(Number.isSafeInteger(value)&&value>0?value:0);},0)});
     setOrderStatusesReady(true);
    },e=>{setOrderStatusesReady(false);setError('Não foi possível conferir o andamento das OCs: '+safeProviderMessage(e));});
  },[db,active,canViewOrders]);
@@ -359,8 +362,8 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
    {id:'enfesto',title:'Em Enfesto',count:ownEnfesto.length,icon:<Layers size={22}/>,note:'Corte e conferência'},
    {id:'pending',title:'Acabamento / Distribuição',count:ownPending.length,icon:<PackageCheck size={22}/>,note:'Aguardando costureiro'},
    {id:'office',title:'Costureiros',count:ownOffice.length,icon:<Building2 size={22}/>,note:'Fichas por nome da oficina'},
-   {id:'done',title:'Finalizadas',count:ownFinished.length,icon:<ClipboardCheck size={22}/>,note:'OCs marcadas ENTREGUE'}
-   ] as const).map(stage=><button type="button" key={stage.id} className={tab==='drafts'&&creatorStage===stage.id?'creator-stage-tile selected':'creator-stage-tile'} onClick={()=>{setCreatorStage(stage.id);setCreatorSearch('');setTab('drafts')}} aria-pressed={tab==='drafts'&&creatorStage===stage.id}><span className="creator-stage-icon">{stage.icon}</span><strong>{stage.title}</strong>{stage.id==='enfesto'||stage.id==='done'?<span style={{gridColumn:'1 / -1',display:'flex',gap:'24px',flexWrap:'wrap'}}><span><b>{stage.id==='done'&&!orderStatusesReady?'—':stage.count.toLocaleString('pt-BR')}</b><small style={{display:'block'}}>OCs</small></span><span><b>{stage.id==='done'&&!orderStatusesReady?'—':(stage.id==='enfesto'?ownEnfesto:ownFinished).reduce((total,s)=>total+sheetQuantity(s),0).toLocaleString('pt-BR')}</b><small style={{display:'block'}}>peças</small></span></span>:<b>{stage.count}</b>}<small>{stage.id==='done'&&!orderStatusesReady?(canViewOrders?'Aguardando consulta de OCs':'Consulta de OCs necessária'):stage.note}</small></button>)}
+    {id:'done',title:'Entregues — total geral',count:deliveredTotals.orders,icon:<ClipboardCheck size={22}/>,note:'Todas as OCs entregues · toque para ver fichas'}
+   ] as const).map(stage=><button type="button" key={stage.id} className={tab==='drafts'&&creatorStage===stage.id?'creator-stage-tile selected':'creator-stage-tile'} onClick={()=>{setCreatorStage(stage.id);setCreatorSearch('');setTab('drafts')}} aria-pressed={tab==='drafts'&&creatorStage===stage.id}><span className="creator-stage-icon">{stage.icon}</span><strong>{stage.title}</strong>{stage.id==='enfesto'||stage.id==='done'?<span style={{gridColumn:'1 / -1',display:'flex',gap:'24px',flexWrap:'wrap'}}><span><b>{stage.id==='done'&&!orderStatusesReady?'—':stage.count.toLocaleString('pt-BR')}</b><small style={{display:'block'}}>OCs</small></span><span><b>{stage.id==='done'&&!orderStatusesReady?'—':(stage.id==='enfesto'?ownEnfesto.reduce((total,s)=>total+sheetQuantity(s),0):deliveredTotals.pieces).toLocaleString('pt-BR')}</b><small style={{display:'block'}}>peças</small></span></span>:<b>{stage.count}</b>}<small>{stage.id==='done'&&!orderStatusesReady?(canViewOrders?'Aguardando consulta de OCs':'Consulta de OCs necessária'):stage.note}</small></button>)}
  </div>}
  <div className={initialTab==='create'?'creator-toolbar':'sheet-tabs'}>
   {canEdit&&initialTab==='create'&&<>
