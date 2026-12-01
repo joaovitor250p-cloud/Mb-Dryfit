@@ -363,7 +363,14 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
    {id:'pending',title:'Acabamento / Distribuição',count:ownPending.length,icon:<PackageCheck size={22}/>,note:'Aguardando costureiro'},
    {id:'office',title:'Costureiros',count:ownOffice.length,icon:<Building2 size={22}/>,note:'Fichas por nome da oficina'},
     {id:'done',title:'Entregues — total geral',count:deliveredTotals.orders,icon:<ClipboardCheck size={22}/>,note:'Todas as OCs entregues · toque para ver fichas'}
-   ] as const).map(stage=><button type="button" key={stage.id} className={tab==='drafts'&&creatorStage===stage.id?'creator-stage-tile selected':'creator-stage-tile'} onClick={()=>{setCreatorStage(stage.id);setCreatorSearch('');setTab('drafts')}} aria-pressed={tab==='drafts'&&creatorStage===stage.id}><span className="creator-stage-icon">{stage.icon}</span><strong>{stage.title}</strong>{stage.id==='enfesto'||stage.id==='done'?<span style={{gridColumn:'1 / -1',display:'flex',gap:'24px',flexWrap:'wrap'}}><span><b>{stage.id==='done'&&!orderStatusesReady?'—':stage.count.toLocaleString('pt-BR')}</b><small style={{display:'block'}}>OCs</small></span><span><b>{stage.id==='done'&&!orderStatusesReady?'—':(stage.id==='enfesto'?ownEnfesto.reduce((total,s)=>total+sheetQuantity(s),0):deliveredTotals.pieces).toLocaleString('pt-BR')}</b><small style={{display:'block'}}>peças</small></span></span>:<b>{stage.count}</b>}<small>{stage.id==='done'&&!orderStatusesReady?(canViewOrders?'Aguardando consulta de OCs':'Consulta de OCs necessária'):stage.note}</small></button>)}
+   ] as const).map(stage=><button type="button" key={stage.id} className={tab==='drafts'&&creatorStage===stage.id?'creator-stage-tile selected':'creator-stage-tile'} onClick={()=>{setCreatorStage(stage.id);setCreatorSearch('');setTab('drafts')}} aria-pressed={tab==='drafts'&&creatorStage===stage.id}>
+    <span className="creator-tile-header"><span className="creator-stage-icon">{stage.icon}</span><strong>{stage.title}</strong></span>
+    <span className="creator-tile-stats">
+     <span className="creator-tile-stat"><b>{stage.id==='done'&&!orderStatusesReady?'—':stage.count.toLocaleString('pt-BR')}</b><span>{stage.id==='enfesto'||stage.id==='done'?'OCs':'fichas'}</span></span>
+     {(stage.id==='enfesto'||stage.id==='done')&&<span className="creator-tile-stat"><b>{stage.id==='done'&&!orderStatusesReady?'—':(stage.id==='enfesto'?ownEnfesto.reduce((total,s)=>total+sheetQuantity(s),0):deliveredTotals.pieces).toLocaleString('pt-BR')}</b><span>peças</span></span>}
+    </span>
+    <span className="creator-tile-note">{stage.id==='done'&&!orderStatusesReady?(canViewOrders?'Aguardando consulta de OCs':'Consulta de OCs necessária'):stage.note}</span>
+   </button>)}
  </div>}
  <div className={initialTab==='create'?'creator-toolbar':'sheet-tabs'}>
   {canEdit&&initialTab==='create'&&<>
