@@ -64,6 +64,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const [orderOcs,setOrderOcs]=useState<string[]>([]);
  const [orderStatuses,setOrderStatuses]=useState<Record<string,string>>({});
  const [orderStatusByOc,setOrderStatusByOc]=useState<Record<string,string>>({});
+ const [orderStatusesReady,setOrderStatusesReady]=useState(false);
  const [phaseFilter,setPhaseFilter]=useState<'all'|'enfesto'|'office'|'done'>('all');
  const referenceOptions=useMemo(()=>[...new Set(catalogModels.map(m=>normalizeReferenceNumber(m.reference)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true})),[catalogModels]);
  const referenceMatch=lookupReference(catalogModels,form.reference);
@@ -119,12 +120,13 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  useEffect(()=>{const clear=()=>setPrintSheet(null);window.addEventListener('afterprint',clear);return()=>window.removeEventListener('afterprint',clear);},[]);
  useEffect(()=>{if(!active||(!canEdit && !canDistribute))return;return onSnapshot(collection(db,'production_sheets'),snap=>setSheets(snap.docs.map(d=>({...(d.data() as Omit<Sheet,'id'>),id:d.id,assignedTailor:canonicalWorkshopName(d.data().assignedTailor)}))),e=>setError(safeProviderMessage(e)));},[db,active,canEdit,canDistribute]);
  useEffect(()=>{
-  if(!active||!canViewOrders)return;
+   if(!active||!canViewOrders){setOrderStatusesReady(false);return;}
   return onSnapshot(collection(db,'cut_orders'),snapshot=>{
    setOrderOcs(snapshot.docs.map(item=>String(item.data().oc||'')));
    setOrderStatuses(Object.fromEntries(snapshot.docs.map(item=>[item.id,String(item.data().status||'').trim().toUpperCase()])));
    setOrderStatusByOc(Object.fromEntries(snapshot.docs.map(item=>[normalizeOcNumber(String(item.data().oc||'')),String(item.data().status||'').trim().toUpperCase()])));
-  },e=>setError('Não foi possível conferir o andamento das OCs: '+safeProviderMessage(e)));
+    setOrderStatusesReady(true);
+   },e=>{setOrderStatusesReady(false);setError('Não foi possível conferir o andamento das OCs: '+safeProviderMessage(e));});
  },[db,active,canViewOrders]);
  useEffect(()=>{if(!active||!canDistribute)return;return onSnapshot(collection(db,'reference_prices'),snap=>setPrices(snap.docs.map(x=>x.data() as {reference:string;type:string;price:string})),e=>setError(safeProviderMessage(e)));},[db,active,canDistribute]);
  useEffect(()=>{if(!active||!canDistribute)return;return onSnapshot(collection(db,'workshops'),snap=>setWorkshops(snap.docs.map(x=>x.data() as {name:string;types:string[];specialPrices:{reference:string;type:string;price:string}[]})),e=>setError(safeProviderMessage(e)));},[db,active,canDistribute]);
@@ -274,7 +276,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  // Todas as fichas: apenas OCs finalizadas, inclusive legado com ID financeiro diferente.
  const phaseSheets=phaseFilter==='enfesto'?inEnfesto:phaseFilter==='office'?atOffice:completedSheets;
  const officeNames=[...new Map([...TAILORS,...workshops.map(w=>w.name)].map(name=>[workshopKey(name),canonicalWorkshopName(name)] as [string,string])).values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
- const sheetQuantity=(s:Sheet)=>s.colors.reduce((sum,row)=>sum+(['p','m','g','gg','xg'] as const).reduce((v,k)=>v+quantity(row[k]),0),0);
+  const sheetQuantity=(s:Sheet)=>(s.colors||[]).reduce((sum,row)=>sum+(['p','m','g','gg','xg'] as const).reduce((v,k)=>v+quantity(row[k]),0),0);
  const compatibleOffices=(s:Sheet)=>{
    const model=String(s.model||'');
    const inferred=/BERMUDA/i.test(model)?'Bermuda':/CAL[ÇC]A/i.test(model)?'Calça':/REGATA/i.test(model)?'Regata':/MANGA LONGA|M\.L\./i.test(model)?'M.L.':/CAMISA|CAMISETA/i.test(model)?'Camiseta':'';
@@ -358,7 +360,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
    {id:'pending',title:'Acabamento / Distribuição',count:ownPending.length,icon:<PackageCheck size={22}/>,note:'Aguardando costureiro'},
    {id:'office',title:'Costureiros',count:ownOffice.length,icon:<Building2 size={22}/>,note:'Fichas por nome da oficina'},
    {id:'done',title:'Finalizadas',count:ownFinished.length,icon:<ClipboardCheck size={22}/>,note:'OCs marcadas ENTREGUE'}
-  ] as const).map(stage=><button type="button" key={stage.id} className={tab==='drafts'&&creatorStage===stage.id?'creator-stage-tile selected':'creator-stage-tile'} onClick={()=>{setCreatorStage(stage.id);setCreatorSearch('');setTab('drafts')}} aria-pressed={tab==='drafts'&&creatorStage===stage.id}><span className="creator-stage-icon">{stage.icon}</span><strong>{stage.title}</strong><b>{stage.count}</b><small>{stage.note}</small></button>)}
+   ] as const).map(stage=><button type="button" key={stage.id} className={tab==='drafts'&&creatorStage===stage.id?'creator-stage-tile selected':'creator-stage-tile'} onClick={()=>{setCreatorStage(stage.id);setCreatorSearch('');setTab('drafts')}} aria-pressed={tab==='drafts'&&creatorStage===stage.id}><span className="creator-stage-icon">{stage.icon}</span><strong>{stage.title}</strong>{stage.id==='enfesto'||stage.id==='done'?<span style={{gridColumn:'1 / -1',display:'flex',gap:'24px',flexWrap:'wrap'}}><span><b>{stage.id==='done'&&!orderStatusesReady?'—':stage.count.toLocaleString('pt-BR')}</b><small style={{display:'block'}}>OCs</small></span><span><b>{stage.id==='done'&&!orderStatusesReady?'—':(stage.id==='enfesto'?ownEnfesto:ownFinished).reduce((total,s)=>total+sheetQuantity(s),0).toLocaleString('pt-BR')}</b><small style={{display:'block'}}>peças</small></span></span>:<b>{stage.count}</b>}<small>{stage.id==='done'&&!orderStatusesReady?(canViewOrders?'Aguardando consulta de OCs':'Consulta de OCs necessária'):stage.note}</small></button>)}
  </div>}
  <div className={initialTab==='create'?'creator-toolbar':'sheet-tabs'}>
   {canEdit&&initialTab==='create'&&<>
@@ -505,3 +507,4 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  {printSheet&&createPortal(<SheetPrint sheet={printSheet}/>,document.body)}
  </section>;
 }
+
