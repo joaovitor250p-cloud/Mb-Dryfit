@@ -278,7 +278,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
   },[rows,paymentSearch]);
   const groups=useMemo(()=>{const m=new Map<string,{name:string;list:Order[];total:number}>();eligible.forEach(o=>{const key=norm(o.office);const item: {name:string;list:Order[];total:number}=m.get(key)||{name:officeLabel(o.office),list:[],total:0};item.list.push(o);if(!reviewIds.has(o.id))item.total+=num(o.total);m.set(key,item)});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))},[eligible,reviewIds]);
   const notify=(msg:string,isErr=false)=>{setAlert(isErr?msg:'');setNotice(isErr?'':msg)};
-  const prepareTailorTransfer=async(order:Order)=>{
+  const prepareTailorTransfer=async(order:Order,proposedOffice='')=>{
     if(!canReassignTailor||busy)return;
     setBusy(true);setAlert('');
     try{
@@ -294,8 +294,10 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
       const options=names.filter(name=>((workshopKey(name)!==workshopKey(order.office)||!!sheet&&workshopKey(name)===workshopKey(sheetOffice))
         && (!type||canSewType(name,type,registered.filter(w=>workshopKey(String(w.name||''))===workshopKey(name)).flatMap(w=>Array.isArray(w.types)?w.types:[])))))
         .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+      if(proposedOffice && !sheet && !options.some(name=>workshopKey(name)===workshopKey(proposedOffice))) options.push(canonicalWorkshopName(proposedOffice));
+      if(proposedOffice && !options.some(name=>workshopKey(name)===workshopKey(proposedOffice))) throw Error('Selecione um costureiro cadastrado e compatível com a peça para sincronizar a ficha.');
       if(!options.length)throw Error('Nenhum costureiro compatível com este tipo de peça. Confira as categorias nas Oficinas.');
-      setTransfer({order,sheetId:matching[0]?.id||'',sheetOffice,options});setTransferOffice('');
+      setTransfer({order,sheetId:matching[0]?.id||'',sheetOffice,options});setTransferOffice(proposedOffice ? canonicalWorkshopName(proposedOffice) : '');
       setDraft(null);
     }catch(e){notify('Não foi possível preparar a troca: '+safeProviderMessage(e),true)}
     finally{setBusy(false)}
@@ -488,11 +490,11 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     setDraft(current=>{
       if(!current)return current;
       const next={...current,[key]:value};
-      if(key==='office')next.office=canonicalWorkshopName(value);
+      if(key==='office')next.office=value;
       if(key==='sent')next.due=value?toBR(after(toISO(value),10)):'';
       if(key==='total')next.manualTotal=true;
       // A sugestão antiga não deve continuar quando a REF ou o tipo mudou.
-      if((key==='ref'||key==='model'||key==='office')&&!priceEditedByUser.current){
+      if((key==='ref'||key==='model'||(key==='office'&&!editing))&&!priceEditedByUser.current){
         next.piecePrice='';
         next.total='';
         next.manualTotal=false;
@@ -520,10 +522,11 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     if(!activeEditing&&rows.some(o=>o.oc.trim()===row.oc.trim()))return notify('Esse número de OC já existe. Confira antes de criar outro registro.',true);
     if(activeEditing&&workshopKey(row.office)!==workshopKey(activeEditing.office)){
       if(!canReassignTailor)return notify('Somente o dono ou alguém autorizado pode alterar o costureiro de uma OC.',true);
-      try{
-        const linked=(await getDocs(fsQuery(collection(db,'production_sheets'),where('oc','==',row.oc)))).docs.some(x=>x.data().status==='assigned');
-        if(linked)return notify('Esta OC está vinculada a uma ficha enviada. Use Trocar costureiro para atualizar a ficha e a OC juntas.',true);
-      }catch(e){return notify('Não foi possível verificar a ficha vinculada: '+safeProviderMessage(e),true)}
+      if(!row.office.trim())return notify('Informe o nome do costureiro.',true);
+      if(fields.some(k=>k!=='office' && activeDraft[k]!==activeEditing[k]) || activeDraft.paymentEligibleFrom!==activeEditing.paymentEligibleFrom || activeDraft.manualTotal!==activeEditing.manualTotal)
+        return notify('Salve as outras alterações primeiro. Depois edite o costureiro para preservar os valores e pagamentos.',true);
+      await prepareTailorTransfer(activeEditing,row.office);
+      return;
     }
     if(row.paymentDone==='OK'&&!paymentAvailable(row,friday(today())))return notify('Esta OC foi adiada para a próxima semana.',true);
     const id=activeEditing?.id||`oc_${Date.now()}_${Math.random().toString(36).slice(2,9)}`;
@@ -828,7 +831,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     </div>,document.body)}
     {draft&&pageActive&&createPortal(<div className="order-overlay" onMouseDown={e=>{if(e.currentTarget===e.target)setDraft(null)}}><section className="order-drawer" role="dialog" aria-modal="true" aria-label="Editar Ordem de Corte"><header><div><span className="order-eyebrow">{editing?'EDIÇÃO AUTORIZADA':'NOVO CADASTRO'}</span><h2>{editing?`OC ${editing.oc}`:'Nova Ordem de Corte'}</h2><p>Edite os campos e clique em Salvar. Os descontos são calculados automaticamente.</p></div><button className="outline-button" onClick={()=>setDraft(null)}><X size={17}/></button></header>
       {alert&&<div className="production-alert" role="alert">{alert}</div>}
-      {([['Identificação',['oc','ref','model','office','qty','piecePrice']],['Produção e datas',['entry','sent','due','status','deliveredFlag']],['Entrega e defeitos',['deliveredAt','defects','discountPiece','discountTotal','total']],['Pagamento',['paymentDone','paidAt']]] as [string,DataField[]][]).map(([title,sectionFields])=><fieldset key={title} className="order-fieldset"><legend>{title}</legend><div className="order-fieldgrid">{sectionFields.map(k=><label key={k}>{names[k]}{k==='status'?<select value={draft[k]} onChange={e=>fieldChange(k,e.target.value)}><option value="EM ANDAMENTO">Em andamento</option><option value="ENTREGUE">Entregue</option></select>:k==='paymentDone'?<select value={draft[k]==='OK'?'OK':''} onChange={e=>fieldChange(k,e.target.value)}><option value="">Pendente</option><option value="OK">Pago</option></select>:k==='office'&&!!editing?<><input type="text" readOnly value={draft[k]} title="Utilize o botão Trocar costureiro na ficha para modificar o responsável"/><small>{canReassignTailor?'Para alterar o responsável sem afetar pagamentos, utilize “Trocar costureiro na ficha” abaixo.':'Somente o dono ou usuário autorizado pode trocar o costureiro.'}</small></>:k==='discountTotal'?<input readOnly title="Calculado por quantidade de defeitos × desconto por peça. Valores históricos são preservados se não há dados suficientes." value={draft[k]}/>:dateKeys.has(k)?<><input type="date" value={toISO(draft[k])} onChange={e=>fieldChange(k,toBR(e.target.value))}/>{!!draft[k]&&!toISO(draft[k])&&<small>Data da planilha a corrigir: {draft[k]} <button type="button" onClick={()=>fieldChange(k,'')}>Apagar</button></small>}</>:<input type={numberKeys.has(k)?'number':'text'} min={numberKeys.has(k)?0:undefined} value={draft[k]} onChange={e=>fieldChange(k,e.target.value)} placeholder={moneyKeys.has(k)?'Ex.: 8,50':''}/>}{k==='piecePrice'&&draft.ref.trim()&&<small className="order-price-hint">
+      {([['Identificação',['oc','ref','model','office','qty','piecePrice']],['Produção e datas',['entry','sent','due','status','deliveredFlag']],['Entrega e defeitos',['deliveredAt','defects','discountPiece','discountTotal','total']],['Pagamento',['paymentDone','paidAt']]] as [string,DataField[]][]).map(([title,sectionFields])=><fieldset key={title} className="order-fieldset"><legend>{title}</legend><div className="order-fieldgrid">{sectionFields.map(k=><label key={k}>{names[k]}{k==='status'?<select value={draft[k]} onChange={e=>fieldChange(k,e.target.value)}><option value="EM ANDAMENTO">Em andamento</option><option value="ENTREGUE">Entregue</option></select>:k==='paymentDone'?<select value={draft[k]==='OK'?'OK':''} onChange={e=>fieldChange(k,e.target.value)}><option value="">Pendente</option><option value="OK">Pago</option></select>:k==='office'&&!!editing?<><input type="text" readOnly={!canReassignTailor} value={draft[k]} onChange={e=>fieldChange(k,e.target.value)} placeholder="Digite o nome do costureiro"/><small>{canReassignTailor?'Digite o nome e salve. Você confirmará a alteração antes de concluir.':'Somente o dono ou usuário autorizado pode trocar o costureiro.'}</small></>:k==='discountTotal'?<input readOnly title="Calculado por quantidade de defeitos × desconto por peça. Valores históricos são preservados se não há dados suficientes." value={draft[k]}/>:dateKeys.has(k)?<><input type="date" value={toISO(draft[k])} onChange={e=>fieldChange(k,toBR(e.target.value))}/>{!!draft[k]&&!toISO(draft[k])&&<small>Data da planilha a corrigir: {draft[k]} <button type="button" onClick={()=>fieldChange(k,'')}>Apagar</button></small>}</>:<input type={numberKeys.has(k)?'number':'text'} min={numberKeys.has(k)?0:undefined} value={draft[k]} onChange={e=>fieldChange(k,e.target.value)} placeholder={moneyKeys.has(k)?'Ex.: 8,50':''}/>}{k==='piecePrice'&&draft.ref.trim()&&<small className="order-price-hint">
       {priceSuggestion
         ?`Sugestão da REF ${draft.ref}: R$ ${priceSuggestion.price} (${priceSuggestion.source==='costureiro'?'preço especial cadastrado':priceSuggestion.source==='mauro_minimo'?'mínimo de R$ 6 para Mauro (sem exceção)':priceSuggestion.source==='referencia'?'tabela cadastrada':'lista inicial'} · ${priceSuggestion.type}). Pode editar.`
         :priceDataLoading?'Consultando preço da referência...':'REF sem preço definido para este tipo de peça. Informe o valor por peça.'}
