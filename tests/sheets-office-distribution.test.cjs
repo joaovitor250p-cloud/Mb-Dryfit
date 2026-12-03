@@ -64,7 +64,7 @@ test('OCs e Pagamentos usa ação autorizada e grava ficha e OC juntas',()=>{
  const cut=fs.readFileSync(path.join(root,'src/CutOrders.tsx'),'utf8');
  const app=fs.readFileSync(path.join(root,'src/App.tsx'),'utf8');
  assert.match(app,/<CutOrders db=\{db!\} user=\{user\} canEdit=\{editor&&permitted\('orders'\)\} canReassignTailor=/);
- assert.match(cut,/const prepareTailorTransfer=async\(order:Order\)=>/);
+ assert.match(cut,/const prepareTailorTransfer=async\(order:Order,proposedOffice=\x27\x27\)=>/);
  assert.match(cut,/const confirmTailorTransfer=async\(\)=>/);
  assert.match(cut,/batch\.update\(sheetRef,\{assignedTailor:target,reassignmentOrderId:orderRef\.id/);
  assert.match(cut,/batch\.update\(orderRef,\{office:target,reassignmentSheetId:sheetRef\.id/);
