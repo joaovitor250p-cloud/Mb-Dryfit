@@ -2576,13 +2576,11 @@ html,body,#root,.app-shell{touch-action:pan-x pan-y}
 
 /* A ficha precisa respeitar a área imprimível de impressoras A4 comuns.
    A largura acompanha a área útil da página, sem deslocar o lado esquerdo. */
-@page { size:A4 portrait; margin:0; }
+@page { size:A4 portrait; margin:15mm; }
 @media print {
   body > .sheet-print-only {
     width:100%!important;
     max-width:100%!important;
-    box-sizing:border-box!important;
-    padding:15mm!important;
     margin:0 auto!important;
   }
   .sheet-print-only .sheet-paper.sheet-paper-a4 {
