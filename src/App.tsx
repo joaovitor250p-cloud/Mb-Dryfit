@@ -26,6 +26,7 @@ const ReferencePrices = lazy(() => import('./ReferencePrices'));
 const ProductionSheets = lazy(() => import('./ProductionSheets'));
 const EnfestoPage = lazy(() => import('./EnfestoPage'));
 const PurchasesStock = lazy(() => import('./PurchasesStock'));
+const PhotoLightbox = lazy(() => import('./PhotoLightbox'));
 
 type Role='admin'|'editor'|'viewer';
 type Mode='add'|'edit'|'delete'|'import'|'users'|'history'|null;
@@ -106,6 +107,7 @@ export default function App(){
  const [dark,setDark]=useState(false),[search,setSearch]=useState(''),[filter,setFilter]=useState<'all'|'with'|'without'|'pending'>('all'),[sort,setSort]=useState<'reference'|'name'>('reference');
  const [modal,setModal]=useState<Mode>(null),[editing,setEditing]=useState<Model|null>(null),[name,setName]=useState(''),[reference,setReference]=useState(''),[pending,setPending]=useState(false),[busy,setBusy]=useState(false);
  const [modelPhoto,setModelPhoto]=useState(''),[modelPhotoChanged,setModelPhotoChanged]=useState(false),[modelPhotoBusy,setModelPhotoBusy]=useState(false),[modelPhotoError,setModelPhotoError]=useState('');
+ const [modelPhotoZoom,setModelPhotoZoom]=useState(false);
  const modelCameraInput=useRef<HTMLInputElement>(null),modelGalleryInput=useRef<HTMLInputElement>(null);
  const modelSaveInFlight=useRef(false);
  const [modelSaveMessage,setModelSaveMessage]=useState('');
@@ -170,7 +172,7 @@ export default function App(){
  },[view]);
  // Impede zoom por pinça sobre a página, sem bloquear gestos do visualizador de fotos.
  useEffect(()=>{
-  const inViewer=(target:EventTarget|null)=>target instanceof Element&&!!target.closest('.photo-lightbox');
+  const inViewer=(target:EventTarget|null)=>target instanceof Element&&!!target.closest('.mb-photo-viewer, .photo-lightbox');
   const preventMultiTouch=(event:TouchEvent)=>{if(event.touches.length>1&&!inViewer(event.target)&&event.cancelable)event.preventDefault();};
   const preventGesture=(event:Event)=>{if(!inViewer(event.target)&&event.cancelable)event.preventDefault();};
   document.addEventListener('touchmove',preventMultiTouch,{passive:false});
@@ -383,7 +385,7 @@ export default function App(){
       <label>Código Extra (REF)<input value={reference} onChange={e=>{setReference(e.target.value);setModelSaveMessage('')}} placeholder="REF.10359 ou 10359"/><small>Modelos diferentes podem ter a mesma referência.</small></label>
       <div className="new-model-photo-section">
         <span className="new-model-photo-title"><ImagePlus size={17}/> Foto do modelo (opcional)</span>
-        <div className="new-model-photo-preview">{(modelPhoto||(!modelPhotoChanged&&editing?.fallbackImageData))?<img src={modelPhoto||editing?.fallbackImageData} alt="Prévia da foto do modelo"/>:<div className="new-model-photo-empty"><ImagePlus size={30}/><span>Escolha uma foto da peça</span></div>}</div>
+        <div className="new-model-photo-preview">{(modelPhoto||(!modelPhotoChanged&&editing?.fallbackImageData))?<button type="button" className="image-zoom-trigger" aria-label="Ampliar foto do modelo" onClick={()=>setModelPhotoZoom(true)}><img src={modelPhoto||editing?.fallbackImageData} alt="Prévia da foto do modelo"/></button>:<div className="new-model-photo-empty"><ImagePlus size={30}/><span>Escolha uma foto da peça</span></div>}</div>
         <div className="sample-photo-choices model-photo-choices">
           <button type="button" className="outline-button" disabled={modelPhotoBusy||busy} onClick={()=>modelCameraInput.current?.click()}><Camera size={16}/> Câmera</button>
           <button type="button" className="outline-button" disabled={modelPhotoBusy||busy} onClick={()=>modelGalleryInput.current?.click()}><ImagePlus size={16}/> Galeria</button>
@@ -403,5 +405,6 @@ export default function App(){
  {modal==='users'&&<><div className="modal-head"><div><h2>Contas e permissões</h2><p>Aprove novos cadastros, defina acessos e bloqueie usuários no plano gratuito.</p></div><button className="icon-button" onClick={resetModal}><X/></button></div><Suspense fallback={<div className="empty-state">Carregando usuários...</div>}><AccountsAdmin selfUid={user.uid} companyId={companyId}/></Suspense><div className="modal-actions"><button className="outline-button" onClick={resetModal}>Fechar</button></div></>}
  {modal==='history'&&<><div className="modal-head"><div><h2>Histórico</h2><p>Eventos registrados no sistema (acesso de administrador).</p></div><button className="icon-button" onClick={resetModal}><X/></button></div><div className="history-list">{audit.length?audit.map(a=><article className="history-item" key={a.id}><div className="history-icon"><History size={18}/></div><div><strong>{a.action} — {a.modelName}</strong><p>{a.actorEmail} · {a.at?.toDate?.()?.toLocaleString('pt-BR')||'Data pendente'}</p><details><summary>Detalhes</summary><pre>{JSON.stringify({antes:a.before,depois:a.after},null,2)}</pre></details></div></article>):<div className="empty-state"><History/><strong>Nenhum evento encontrado</strong></div>}</div><div className="modal-actions"><button className="outline-button" onClick={resetModal}>Fechar</button></div></>}
  </section></div>}
+ {modelPhotoZoom&&(modelPhoto||(!modelPhotoChanged&&editing?.fallbackImageData))&&<Suspense fallback={null}><PhotoLightbox src={modelPhoto||editing?.fallbackImageData||''} title={name||'Foto do modelo'} detail={reference} onClose={()=>setModelPhotoZoom(false)}/></Suspense>}
  </div>;
 }
