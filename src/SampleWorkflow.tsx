@@ -27,6 +27,11 @@ type Production = {
 };
 type View = 'samples' | 'cuts';
 type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; models: Model[] };
+function ReferenceSuggestions({reference,models,onOpen}:{reference:string;models:Model[];onOpen:(model:Model)=>void}) {
+  const refs=normalizeReference(reference).split(' / ').filter(Boolean);
+  const matches=models.filter(m=>refs.length>0&&normalizeReference(m.reference).split(' / ').some(ref=>refs.includes(ref)));
+  return matches.length?<div className="suggestion-grid">{matches.map(m=><article className="suggestion-card" key={m.id}>{m.imageData||m.fallbackImageData?<button type="button" className="suggestion-image" onClick={()=>onOpen(m)}><img src={m.imageData||m.fallbackImageData} alt={`Modelo ${m.name}`} loading="lazy"/></button>:<div className="suggestion-placeholder">Sem foto cadastrada</div>}<strong>{m.name}</strong><span>{m.reference||'Sem referência'}</span></article>)}</div>:<div className="empty-state">{refs.length?'Nenhum modelo encontrado no catálogo para esta referência.':'Informe uma referência para ver os modelos.'}</div>;
+}
 const MAX_DATA_LENGTH = 200000;
 const MAX_SAMPLE_PHOTOS = 3;
 
@@ -199,6 +204,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const [lightbox,setLightbox]=useState<{images:string[];index:number;name:string;reference:string;oc:string}|null>(null);
+  const [suggestion,setSuggestion]=useState<Production|null>(null);
   const [selectionMode,setSelectionMode]=useState(false);
   const [selectedCutIds,setSelectedCutIds]=useState<string[]>([]);
   // Limita cartões/fotos simultâneas: reduz travamentos ao abrir a edição.
@@ -857,7 +863,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
         <div className="production-photo">{cardImage?<SamplePhotoStack db={db} sample={p} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:p.name,reference:p.reference,oc:p.oc})}/>:<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}{view === 'cuts' && <span className={`production-status ${visibleSampleStage(p)}`}>{visibleSampleStage(p)==='in_progress'?'EM ANDAMENTO':'PRONTO'}</span>}</div>
 
         <div className="production-details">
-          <div className="production-oc">OC {p.oc}</div>
+          {view==='samples'?<button type="button" className="production-oc sample-oc-button" onClick={()=>setSuggestion(p)}>OC {p.oc}</button>:<div className="production-oc">OC {p.oc}</div>}
           <h3>{p.name}</h3>
           <dl>
             <div><dt>REF</dt><dd>{p.reference||'SEM CÓDIGO'}</dd></div>
@@ -866,6 +872,8 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
             <div><dt>Cadastrado</dt><dd>{humanDate(p.createdAt)}</dd></div>
             {view === 'cuts' && visibleSampleStage(p) === 'done' && <div><dt>Pronto em</dt><dd>{humanDate(p.completedAt)}</dd></div>}
           </dl>
+
+          {view==='samples'&&<button type="button" className="outline-button sample-suggestions-button" onClick={()=>setSuggestion(p)}>Ver sugestão de reposição</button>}
 
           {canEdit&&view==='cuts'&&<div className="production-actions">
             {visibleSampleStage(p)==='in_progress'
@@ -879,6 +887,11 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
       {!loading&&visibleCount<filtered.length&&<div className="production-pagination"><span>Exibindo {Math.min(visibleCount,filtered.length)} de {filtered.length} registros</span><button type="button" className="outline-button" onClick={()=>setVisibleCount(n=>n+48)}>Mostrar mais 48</button></div>}
     </section>
 
+    {suggestion&&pageActive&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSuggestion(null)}}>
+      <section className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="suggestion-title">
+        <div className="modal-head"><div><span className="eyebrow">OC {suggestion.oc}</span><h2 id="suggestion-title">Sugestão de reposição</h2><p>{suggestion.name} · {suggestion.reference||'Sem referência informada'}</p></div><button type="button" className="icon-button" aria-label="Fechar" onClick={()=>setSuggestion(null)}><X/></button></div>
+        <ReferenceSuggestions reference={suggestion.reference} models={models} onOpen={m=>setLightbox({images:[m.imageData||m.fallbackImageData||''],index:0,name:m.name,reference:m.reference,oc:suggestion.oc})}/>
+      </section></div>,document.body)}
     {lightbox&&<PhotoLightbox images={lightbox.images} initialIndex={lightbox.index} src={lightbox.images[lightbox.index]||lightbox.images[0]} title={lightbox.name} detail={`OC ${lightbox.oc} · ${lightbox.reference||'SEM CÓDIGO'}`} onClose={()=>setLightbox(null)}/>}
 
     {modal&&pageActive&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)closeModal()}}>
@@ -933,6 +946,8 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
 
           <div className="production-form-grid"><label>Código Extra (REF) — opcional<input maxLength={200} value={reference} onChange={e=>{editSampleField('reference');setReference(e.target.value)}} placeholder="SEM REF quando não existir"/></label>
           <label>Quantidade total de peças<input type="number" min="0" step="1" value={quantity} onChange={e=>{editSampleField('quantity');setQuantity(e.target.value)}} placeholder="Ex.: 420"/></label></div>
+
+          {reference.trim()&&<section><h3>Sugestão de reposição</h3><p>Modelos do catálogo com a mesma referência. As fotos são apenas para consulta.</p><ReferenceSuggestions reference={reference} models={models} onOpen={m=>setLightbox({images:[m.imageData||m.fallbackImageData||''],index:0,name:m.name,reference:m.reference,oc})}/></section>}
 
           <div className="modal-actions">
             <button type="button" className="outline-button" onClick={closeModal}>Cancelar</button>
