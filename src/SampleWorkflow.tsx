@@ -26,7 +26,7 @@ type Production = {
   imageData: string; status: Stage; createdAt?: unknown; createdBy?: string|null; updatedAt?: unknown; completedAt?: unknown; completedBy?: string|null;
 };
 type View = 'samples' | 'cuts';
-type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; models: Model[] };
+type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; hideTailor:boolean; models: Model[] };
 function ReferenceSuggestions({reference,models,onOpen}:{reference:string;models:Model[];onOpen:(model:Model)=>void}) {
   const refs=normalizeReference(reference).split(' / ').filter(Boolean);
   const matches=models.filter(m=>refs.length>0&&normalizeReference(m.reference).split(' / ').some(ref=>refs.includes(ref)));
@@ -163,7 +163,7 @@ function SamplePhotoStack({
   </div>;
 }
 
-export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canReadOrders, models }: Props) {
+export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canReadOrders, hideTailor, models }: Props) {
   const pageActive=useContext(PageActiveContext);
   const [items, setItems] = useState<Production[]>([]);
   const [loading, setLoading] = useState(true);
@@ -276,7 +276,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
     ? visibleSampleStage(x) === 'in_progress'
     : filter === 'all' || visibleSampleStage(x) === filter)
     .filter(x => matchesModelType(x.name,typeFilter))
-    .filter(x => !search.trim() || normalizeText([x.oc, x.name, x.reference, x.tailor].join(' ')).includes(normalizeText(search)) || matchesModelSearch(x.name, search))
+    .filter(x => !search.trim() || normalizeText([x.oc, x.name, x.reference, ...(hideTailor?[]:[x.tailor])].join(' ')).includes(normalizeText(search)) || matchesModelSearch(x.name, search))
     .sort((a,b)=> {
       // Sempre OC crescente em Amostras e em qualquer resultado filtrado.
       // Sem filtros, Cortes mantém sua organização por tipo e nome.
@@ -288,7 +288,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
       const nameCmp = normalizeText(a.name).localeCompare(normalizeText(b.name),'pt-BR');
       if (nameCmp) return nameCmp;
       return normalizeText(a.oc).localeCompare(normalizeText(b.oc),'pt-BR');
-    }), [items, view, filter, search, typeFilter]);
+    }), [items, view, filter, search, typeFilter, hideTailor]);
 
   useEffect(()=>setVisibleCount(48),[search,typeFilter,filter,view]);
   const displayed=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
@@ -839,7 +839,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
 
     <section className="catalog-panel production-panel">
       <div className="production-toolbar">
-        <label className="search-box"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pesquisar OC, peça, REF ou costureiro..."/></label>
+        <label className="search-box"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={hideTailor?'Pesquisar OC, peça ou REF...':'Pesquisar OC, peça, REF ou costureiro...'}/></label>
         <label className="filter-select model-type-filter"><Filter size={16}/><select aria-label={view==='samples'?'Filtrar amostras por tipo de peça':'Filtrar cortes por tipo de peça'} value={typeFilter} onChange={e=>setTypeFilter(e.target.value as ModelType)}>{MODEL_TYPE_OPTIONS.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
         {view === 'cuts'&&<div className="production-tabs"><button className={filter==='all'?'chosen':''} onClick={()=>setFilter('all')}><Layers3 size={15}/> Todos ({items.length})</button><button className={filter==='in_progress'?'chosen':''} onClick={()=>setFilter('in_progress')}><Clock3 size={15}/> Em andamento ({progress})</button><button className={filter==='done'?'chosen':''} onClick={()=>setFilter('done')}><Check size={15}/> Prontos ({finished})</button></div>}
       </div>
@@ -857,17 +857,17 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
 
       {loading?<div className="empty-state"><RefreshCw className="spin"/> Carregando produção...</div>:
       !filtered.length?<div className="empty-state"><Scissors size={28}/><strong>Nenhum registro encontrado</strong><span>{view === 'samples' ? 'Nenhuma amostra em andamento. Os cortes prontos ficam na aba Prontos de Cortes e fotos.' : 'Não há cortes nesta situação.'}</span></div>:
-      <div className="production-grid">{displayed.map(original=>{const p=currentInfo(original);const cardImage=p.imageData||'';return <article className={`production-card ${selectedCutIds.includes(p.id)?'bulk-card-selected':''}`} key={p.id}>
+      <div className="production-grid">{displayed.map(original=>{const p=currentInfo(original);const cardImage=p.imageData||'';return <article className={`production-card ${selectedCutIds.includes(p.id)?'bulk-card-selected':''} ${view==='samples'?'sample-card-clickable':''}`} key={p.id} onClick={view==='samples'?()=>setSuggestion(p):undefined}>
         {view==='cuts'&&selectionMode&&<label className="bulk-card-checkbox"><input type="checkbox" disabled={busy} aria-label={`Selecionar OC ${p.oc}`} checked={selectedCutIds.includes(p.id)} onChange={e=>setSelectedCutIds(ids=>e.target.checked?[...new Set([...ids,p.id])]:ids.filter(id=>id!==p.id))}/><span>Selecionar</span></label>}
 
-        <div className="production-photo">{cardImage?<SamplePhotoStack db={db} sample={p} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:p.name,reference:p.reference,oc:p.oc})}/>:<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}{view === 'cuts' && <span className={`production-status ${visibleSampleStage(p)}`}>{visibleSampleStage(p)==='in_progress'?'EM ANDAMENTO':'PRONTO'}</span>}</div>
+        <div className="production-photo">{cardImage?(view==='samples'?<button type="button" className="sample-card-image" onClick={()=>setSuggestion(p)} aria-label={`Ver detalhes da OC ${p.oc}`}><img src={cardImage} alt={`Foto de ${p.name}`} loading="lazy" decoding="async"/></button>:<SamplePhotoStack db={db} sample={p} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:p.name,reference:p.reference,oc:p.oc})}/>):<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}{view === 'cuts' && <span className={`production-status ${visibleSampleStage(p)}`}>{visibleSampleStage(p)==='in_progress'?'EM ANDAMENTO':'PRONTO'}</span>}</div>
 
         <div className="production-details">
           {view==='samples'?<button type="button" className="production-oc sample-oc-button" onClick={()=>setSuggestion(p)}>OC {p.oc}</button>:<div className="production-oc">OC {p.oc}</div>}
           <h3>{p.name}</h3>
           <dl>
             <div><dt>REF</dt><dd>{p.reference||'SEM CÓDIGO'}</dd></div>
-            <div><dt>Costureiro</dt><dd>{canonicalWorkshopName(p.tailor)}</dd></div>
+            {!hideTailor&&<div><dt>Costureiro</dt><dd>{canonicalWorkshopName(p.tailor)}</dd></div>}
             <div><dt>Quantidade total</dt><dd>{p.quantity || 'A informar'}</dd></div>
             <div><dt>Cadastrado</dt><dd>{humanDate(p.createdAt)}</dd></div>
             {view === 'cuts' && visibleSampleStage(p) === 'done' && <div><dt>Pronto em</dt><dd>{humanDate(p.completedAt)}</dd></div>}
@@ -888,9 +888,10 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
     </section>
 
     {suggestion&&pageActive&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSuggestion(null)}}>
-      <section className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="suggestion-title">
-        <div className="modal-head"><div><span className="eyebrow">OC {suggestion.oc}</span><h2 id="suggestion-title">Sugestão de reposição</h2><p>{suggestion.name} · {suggestion.reference||'Sem referência informada'}</p></div><button type="button" className="icon-button" aria-label="Fechar" onClick={()=>setSuggestion(null)}><X/></button></div>
-        <ReferenceSuggestions reference={suggestion.reference} models={models} onOpen={m=>setLightbox({images:[m.imageData||m.fallbackImageData||''],index:0,name:m.name,reference:m.reference,oc:suggestion.oc})}/>
+      <section className="modal modal-wide sample-detail-modal" role="dialog" aria-modal="true" aria-labelledby="suggestion-title">
+        <div className="modal-head"><div><span className="eyebrow">OC {suggestion.oc}</span><h2 id="suggestion-title">{suggestion.name}</h2><p>{suggestion.reference||'Sem referência informada'}</p></div><button type="button" className="icon-button" aria-label="Fechar" onClick={()=>setSuggestion(null)}><X/></button></div>
+        <div className="sample-detail-layout"><div className="sample-detail-main"><div className="sample-detail-photo">{suggestion.imageData?<SamplePhotoStack db={db} sample={suggestion} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:suggestion.name,reference:suggestion.reference,oc:suggestion.oc})}/>:<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}</div><dl className="sample-detail-facts"><div><dt>OC</dt><dd>{suggestion.oc}</dd></div><div><dt>Referência</dt><dd>{suggestion.reference||'Sem código'}</dd></div><div><dt>Quantidade total</dt><dd>{suggestion.quantity||'A informar'}</dd></div><div><dt>Cadastrado</dt><dd>{humanDate(suggestion.createdAt)}</dd></div>{!hideTailor&&<div><dt>Costureiro</dt><dd>{canonicalWorkshopName(suggestion.tailor)}</dd></div>}</dl></div>
+        <div className="sample-detail-suggestions"><h3>Sugestões de reposição</h3><p>Modelos da mesma referência. Toque na foto para ampliar.</p><ReferenceSuggestions reference={suggestion.reference} models={models} onOpen={m=>setLightbox({images:[m.imageData||m.fallbackImageData||''],index:0,name:m.name,reference:m.reference,oc:suggestion.oc})}/></div></div>
       </section></div>,document.body)}
     {lightbox&&<PhotoLightbox images={lightbox.images} initialIndex={lightbox.index} src={lightbox.images[lightbox.index]||lightbox.images[0]} title={lightbox.name} detail={`OC ${lightbox.oc} · ${lightbox.reference||'SEM CÓDIGO'}`} onClose={()=>setLightbox(null)}/>}
 
