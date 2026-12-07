@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ExternalLink, Minus, Plus, RotateCcw, X } from 'lucide-react';
-import { limitPhotoPan, zoomPhotoAt } from './lib/photoZoom';
+import { fitPhoto, limitPhotoPan, zoomPhotoAt } from './lib/photoZoom';
 
 type Point = { x: number; y: number };
 type Props = {
@@ -55,7 +55,8 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
   const constrainPan = (point:Point, scale:number):Point => {
     const stage=stageRef.current, image=imageRef.current;
     if (!stage || !image || scale<=1) return {x:0,y:0};
-    return limitPhotoPan(point,scale,{x:image.offsetWidth,y:image.offsetHeight},{x:stage.clientWidth,y:stage.clientHeight});
+    const stageSize={x:stage.clientWidth,y:stage.clientHeight};
+    return limitPhotoPan(point,scale,fitPhoto({x:image.naturalWidth,y:image.naturalHeight},stageSize),stageSize);
   };
   const movePan = (point:Point, scale=zoomRef.current) => {
     const next=constrainPan(point,scale);
@@ -292,22 +293,12 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
         .mb-photo-viewer__stage.is-zoomed { cursor: grab; }
         .mb-photo-viewer__stage.is-zoomed:active { cursor: grabbing; }
         .mb-photo-viewer__image {
-          display: block; position: relative;
-          width: auto !important; height: auto !important;
-          max-width: min(calc(100% - 112px), 1200px) !important;
-          max-height: min(100%, calc(100dvh - 250px)) !important;
+          display: block; position: absolute; inset: 0;
+          width: 100% !important; height: 100% !important;
+          max-width: none !important; max-height: none !important;
           object-fit: contain !important; object-position: center center;
           pointer-events: none; user-select: none; -webkit-user-drag: none;
           transform-origin: center center; will-change: transform;
-        }
-        /* O arquivo inteiro precisa caber na área útil do visualizador.
-           Não usar limites percentuais baixos: eles deixam fotos verticais enormes
-           e podem parecer cortadas em telas de notebook. */
-        @media (min-width: 701px) {
-          .mb-photo-viewer__image {
-            max-width: min(calc(100% - 112px), calc(100vw - 160px), 1200px) !important;
-            max-height: min(100%, calc(100dvh - 250px)) !important;
-          }
         }
         .mb-photo-viewer__message {
           position: absolute; z-index: 2; inset: 0; display: grid; place-items: center;
@@ -356,10 +347,6 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
           .mb-photo-viewer { gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
           .mb-photo-viewer__icon-button { width: 42px; height: 42px; }
           .mb-photo-viewer__stage { border-radius: 10px; }
-          .mb-photo-viewer__image {
-            max-width: min(calc(100% - 66px), calc(100vw - 66px)) !important;
-            max-height: min(100%, calc(100dvh - 220px)) !important;
-          }
           .mb-photo-viewer__arrow { width: 34px; height: 44px; border-radius: 9px; }
           .mb-photo-viewer__prev { left: 5px; } .mb-photo-viewer__next { right: 5px; }
           .mb-photo-viewer__thumb { width: 50px; height: 46px; }
@@ -415,10 +402,6 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
               onLoad={() => setImageLoading(false)}
               onError={() => { setImageLoading(false); setImageError(true); }}
               style={{
-                width: 'auto',
-                height: 'auto',
-                maxWidth: 'min(calc(100% - 112px), calc(100vw - 112px), 1200px)',
-                maxHeight: 'min(100%, calc(100dvh - 250px))',
                 objectFit: 'contain',
                 transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`
               }}
