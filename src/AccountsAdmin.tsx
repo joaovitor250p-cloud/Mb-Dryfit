@@ -133,6 +133,7 @@ export default function AccountsAdmin({selfUid,companyId='mb-principal'}: {selfU
       return <section className="account-item" key={request.uid}>
         <div className="account-identity"><div><strong>{request.email}</strong><small>Aguardando sua autorização</small></div></div>
         <label className="account-role-label">Perfil<select disabled={!!busy} value={draft.role} onChange={e => setDraft(request.uid, {...draft, role: e.target.value as 'viewer' | 'editor'})}><option value="viewer">Consulta (somente ver)</option><option value="editor">Editor (pode alterar)</option></select></label>
+        <button type="button" className="outline-button" disabled={!!busy} onClick={()=>setDraft(request.uid,{role:'viewer',permissions:['samples']})}>Somente consulta de amostras</button>
         <div className="account-perms"><strong>Áreas que poderá acessar</strong><div className="account-checkboxes">{SECTIONS.map(s => <label key={s.value}><input type="checkbox" disabled={!!busy} checked={draft.permissions.includes(s.value)} onChange={() => toggle(request.uid, s.value)}/>{s.label}</label>)}</div></div>
         <div className="account-buttons"><button className="primary-button" disabled={!!busy || !draft.permissions.length} onClick={() => approve(request)}><UserCheck size={15}/> Aprovar acesso</button><button className="outline-button" disabled={!!busy} onClick={() => deny(request)}>Recusar</button></div>
       </section>;
@@ -146,6 +147,7 @@ export default function AccountsAdmin({selfUid,companyId='mb-principal'}: {selfU
         <div className="account-identity"><div><strong>{account.email || account.uid}</strong><small>{admin ? 'Administrador principal' : account.disabled ? 'Acesso bloqueado' : 'Acesso liberado'}{account.uid === selfUid ? ' · Você' : ''}</small></div></div>
         {!admin && <>
           <label className="account-role-label">Perfil<select disabled={locked} value={draft.role} onChange={e => setDraft(account.uid, {...draft, role: e.target.value as 'viewer' | 'editor'})}><option value="viewer">Consulta</option><option value="editor">Editor</option></select></label>
+          <button type="button" className="outline-button" disabled={locked} onClick={()=>setDraft(account.uid,{role:'viewer',permissions:['samples']})}>Somente consulta de amostras</button>
           <div className="account-checkboxes">{SECTIONS.map(s => <label key={s.value}><input disabled={locked} type="checkbox" checked={draft.permissions.includes(s.value)} onChange={() => toggle(account.uid, s.value, account)}/>{s.label}</label>)}</div>
           <div className="account-buttons"><button className="outline-button" disabled={locked || !draft.permissions.length} onClick={() => savePermissions(account)}><Shield size={14}/> Salvar acessos</button><button className="outline-button" disabled={locked} onClick={() => setDisabled(account)}><UserRoundX size={14}/>{account.disabled ? 'Reativar' : 'Bloquear'}</button>{account.email && <button className="outline-button" disabled={!!busy} onClick={() => sendReset(account)}><Mail size={14}/> Enviar recuperação de senha</button>}</div>
         </>}
