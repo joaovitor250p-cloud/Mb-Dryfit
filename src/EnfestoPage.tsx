@@ -1,3 +1,5 @@
+import ProductionSheets from './ProductionSheets';
+import type {RefCatalogModel} from './lib/sheetCatalogAutofill';
 import {useContext,useEffect,useMemo,useRef,useState} from 'react';
 import type {User} from 'firebase/auth';
 import {createPortal} from 'react-dom';
@@ -13,7 +15,7 @@ import './enfesto.css';
 
 type Sheet={id:string;oc:string;model:string;updatedAt?:{toMillis?:()=>number;seconds?:number};reference:string;client?:string;fabric?:string;pieceType?:string;colors:FichaCor[];status:string;assignedTailor?:string;composition?:string;trims?:string;officeInstructions?:string;withdrawalDate?:string;volumes?:string;tailorInstructions?:string;finishingInstructions?:string;enfestoCompletedAt?:{toDate?:()=>Date}};
 type Job={id:string;updatedAt?:{toMillis?:()=>number;seconds?:number};sheetId:string;oc:string;status:'draft'|'completed';rows:EnfestoColor[];notes:string;stockConfirmed:boolean};
-type Props={db:Firestore;user:User;companyId:string;canEdit:boolean};
+type Props={db:Firestore;user:User;companyId:string;canEdit:boolean;catalogModels:RefCatalogModel[];isAdmin:boolean};
 const empty:EnfestoDetails={rows:[],notes:''};
 const number=(v:number)=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3}).format(v);
 const localKey=(uid:string,id:string)=>'mb-enfesto-progress-'+uid+'-'+id;
@@ -34,7 +36,7 @@ function readLocal(uid:string,id:string,signature:string):EnfestoDetails|null{
   return data as EnfestoDetails;
  }catch{return null}
 }
-export default function EnfestoPage({db,user,companyId,canEdit}:Props){
+export default function EnfestoPage({db,user,companyId,canEdit,catalogModels,isAdmin}:Props){
  const active=useContext(PageActiveContext);
  const [sheets,setSheets]=useState<Sheet[]>([]);
  const [jobs,setJobs]=useState<Record<string,Job>>({});
@@ -45,6 +47,7 @@ export default function EnfestoPage({db,user,companyId,canEdit}:Props){
  const selectedSheetRef=useRef('');
  const [skipStock,setSkipStock]=useState<Record<string,boolean>>({});
  const [selectedId,setSelectedId]=useState('');
+ const [editingSheetId,setEditingSheetId]=useState('');
  selectedSheetRef.current=selectedId;
  const [printSheet,setPrintSheet]=useState<PrintableSheet|null>(null);
  const print=(sheet:Sheet)=>{
@@ -195,6 +198,7 @@ export default function EnfestoPage({db,user,companyId,canEdit}:Props){
   }catch(e){setError('Falha ao FINALIZAR o enfesto da OC '+sheet.oc+(noStock?' sem baixa de estoque: ': ' com baixa de estoque: ')+safeProviderMessage(e)+'. Confira o motivo antes de tentar novamente.');setSuccess('')}
   finally{setBusy(false)}
  };
+ if(editingSheetId)return <ProductionSheets db={db} user={user} catalogModels={catalogModels} canEdit={canEdit} canDistribute={false} canReassignTailor={false} canViewOrders={false} canAddTailor={false} onAddTailor={()=>{}} isAdmin={isAdmin} initialTab="create" enfestoSheetId={editingSheetId} onEnfestoClose={()=>setEditingSheetId('')}/>;
  return <div className="enfesto-page">
   <header className="enfesto-heading"><div><span className="eyebrow">MB REFERÊNCIAS / PRODUÇÃO</span><h1>Enfesto e Corte</h1><p>Receba as fichas, registre camadas, peso por folha e consumo de tecido. Após conferir todas as cores, libere para distribuição.</p></div><span className="enfesto-flow">Ficha → Enfesto → Distribuição → OC</span></header>
   <div className="enfesto-kpis">
@@ -221,7 +225,7 @@ export default function EnfestoPage({db,user,companyId,canEdit}:Props){
    </aside>
    <section className="enfesto-editor">
     {!sheet?<div className="enfesto-placeholder"><Scissors size={34}/><strong>Selecione uma ficha</strong><p>Escolha uma OC na lista para começar a conferência do enfesto.</p></div>:<>
-     <div className="enfesto-editor-head"><div><span className="enfesto-oc">OC {sheet.oc}</span><h2>{sheet.model}</h2><p>REF {sheet.reference} · {sheet.pieceType||'Tipo não informado'} · Tecido: {sheet.fabric||'Não informado'}</p></div><div className="enfesto-editor-tools"><span className={sheet.status==='enfesto'?'enfesto-state':'enfesto-state done'}>{sheet.status==='enfesto'?'Em enfesto':'Enfesto concluído'}</span><button type="button" className="outline-button enfesto-print-button" onClick={()=>print(sheet)}><Printer size={17}/> BAIXAR / IMPRIMIR FICHA PDF</button></div></div>
+     <div className="enfesto-editor-head"><div><span className="enfesto-oc">OC {sheet.oc}</span><h2>{sheet.model}</h2><p>REF {sheet.reference} · {sheet.pieceType||'Tipo não informado'} · Tecido: {sheet.fabric||'Não informado'}</p></div><div className="enfesto-editor-tools">{canEdit&&sheet.status==='enfesto'&&<button type="button" className="primary-button" onClick={()=>{if(edits[sheet.id]&&!window.confirm('Salve o progresso do enfesto antes de alterar a ficha. Alterações ainda não salvas podem ser perdidas. Deseja continuar?'))return;setEditingSheetId(sheet.id)}}>ALTERAR FICHA</button>}<span className={sheet.status==='enfesto'?'enfesto-state':'enfesto-state done'}>{sheet.status==='enfesto'?'Em enfesto':'Enfesto concluído'}</span><button type="button" className="outline-button enfesto-print-button" onClick={()=>print(sheet)}><Printer size={17}/> BAIXAR / IMPRIMIR FICHA PDF</button></div></div>
 
      {sheet.status==='enfesto'&&<div className="enfesto-auto-sync"><CheckCircle2 size={17}/> Atualização automática ativa: ao salvar a ficha, as cores e quantidades aparecem aqui sem atualizar a página.</div>}
      <div className="enfesto-totals">

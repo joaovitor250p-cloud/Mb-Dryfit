@@ -176,7 +176,7 @@ test('corrigir em Distribuição mantém a fase pending e não reabre Enfesto co
  assert.match(rules,/request\.resource\.data\.status == resource\.data\.status/);
  assert.match(rules,/resource\.data\.status in \['pending','assigned'\]/);
 });
-test('correção de ficha enviada é feita pelo criador ou dono, não na tela do Enfesto',()=>{
+test('correção de ficha enviada preserva sincronização e proteção da OC',()=>{
  const creator=read('src/ProductionSheets.tsx');
  const page=read('src/EnfestoPage.tsx');
  const rules=read('firestore.rules');
@@ -212,8 +212,8 @@ test('quatro cartões substituem os três antigos acima da Nova ficha sem duplic
 });
 test('criador abre nos quatro cartões e não no formulário ou nas abas antigas',()=>{
  const page=read('src/ProductionSheets.tsx');
- assert.match(page,/useState<'create'\|'drafts'\|'all'\|'distribution'\|'sent'>\(initialTab==='create'\?'drafts':'distribution'\)/);
- assert.match(page,/useEffect\(\(\)=>setTab\(initialTab==='create'\?'drafts':'distribution'\)/);
+ assert.match(page,/enfestoSheetId\?'create':initialTab==='create'\?'drafts':'distribution'/);
+ assert.match(page,/if\(!enfestoSheetId\)setTab\(initialTab==='create'\?'drafts':'distribution'\)/);
  assert.match(page,/initialTab==='create'&&canEdit&&<div className="creator-stage-tiles creator-stage-tiles-top"/);
  assert.match(page,/onClick=\{\(\)=>\{setCreatorStage\(stage\.id\);setCreatorSearch\(''\);setTab\('drafts'\)\}\}/);
  assert.match(page,/className=\{initialTab==='create'\?'creator-toolbar':'sheet-tabs'\}/);

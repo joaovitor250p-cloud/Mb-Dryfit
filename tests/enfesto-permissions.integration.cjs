@@ -432,3 +432,25 @@ test('editor não criador não pode corrigir ficha atribuída',async()=>{
   colors:[{cor:'VERDE',p:'5',m:'',g:'',gg:'',xg:''}],updatedAt:stamp(),updatedBy:other
  }),e=>e.code==='permission-denied');
 });
+
+test('editor de enfesto corrige ficha e progresso sem poder alterar OC ou etapa',async()=>{
+ const uid='editor_enfesto';
+ const {sheetId}=await setup(uid);
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await db.doc('user_roles/'+uid).update({role:'editor',permissions:['enfesto']});
+  await db.doc('enfesto_jobs/'+sheetId).set({sheetId,oc:'1212',status:'draft',rows:[{cor:'BRANCO',expected:66}],notes:'',stockConfirmed:false,createdAt:timestamp(),createdBy:'outro',updatedAt:timestamp(),updatedBy:'outro'});
+ });
+ const db=env.authenticatedContext(uid).firestore();
+ const sheet=db.doc('production_sheets/'+sheetId),job=db.doc('enfesto_jobs/'+sheetId);
+ await db.runTransaction(async t=>{
+  await t.get(sheet); await t.get(job);
+  t.update(sheet,{colors:[{cor:'PRETO',p:'20',m:'30',g:'0',gg:'0',xg:'0'}],updatedAt:stamp(),updatedBy:uid});
+  t.update(job,{rows:[{cor:'PRETO',expected:50}],updatedAt:stamp(),updatedBy:uid});
+ });
+ assert.equal((await sheet.get()).data().colors[0].cor,'PRETO');
+ assert.equal((await job.get()).data().rows[0].expected,50);
+ await assert.rejects(sheet.update({oc:'1213',updatedAt:stamp(),updatedBy:uid}),e=>e.code==='permission-denied');
+ await env.withSecurityRulesDisabled(async ctx=>ctx.firestore().doc('production_sheets/'+sheetId).update({status:'pending'}));
+ await assert.rejects(sheet.update({model:'ALTERADO',updatedAt:stamp(),updatedBy:uid}),e=>e.code==='permission-denied');
+});

@@ -898,8 +898,8 @@ service cloud.firestore {
         // O criador ou o dono pode corrigir a ficha que já foi ENVIADA ao
         // Enfesto. Não permite mudar OC, fase, responsável, nem financeiro.
         // A correção não é aceita após finalização/corte concluído.
-        canWrite('sheets')
-        && (isAdmin() || resource.data.createdBy == request.auth.uid)
+        ((resource.data.status == 'enfesto' && canWrite('enfesto'))
+          || (canWrite('sheets') && (isAdmin() || resource.data.createdBy == request.auth.uid)))
         && resource.data.status in ['enfesto','pending','assigned']
         && request.resource.data.status == resource.data.status
         // A correção da fonte de dados é permitida também para fichas
@@ -1028,7 +1028,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/production_sheets/$(sheetId)).data.status ==
           (request.resource.data.status == 'completed' ? 'pending' : 'enfesto');
       allow update: if (
-        canWrite('sheets')
+        canEdit()
         && resource.data.status == 'draft'
         && request.resource.data.status == 'draft'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rows','updatedAt','updatedBy'])
@@ -1044,7 +1044,8 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid
         // Somente administrador ou criador da ficha, com permissão sheets.
         // Status, conclusão, estoque e pagamentos ficam imutáveis.
-        && (isAdmin() || get(/databases/$(database)/documents/production_sheets/$(sheetId)).data.get('createdBy','') == request.auth.uid)
+        && ((canView('sheets') && (isAdmin() || get(/databases/$(database)/documents/production_sheets/$(sheetId)).data.get('createdBy','') == request.auth.uid))
+          || (canView('enfesto') && get(/databases/$(database)/documents/production_sheets/$(sheetId)).data.status == 'enfesto'))
       ) || (
         canWrite('enfesto')
         && resource.data.status == 'draft'
