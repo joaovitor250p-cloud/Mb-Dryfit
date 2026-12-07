@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ExternalLink, Minus, Plus, RotateCcw, X } from 'lucide-react';
+import { limitPhotoPan, zoomPhotoAt } from './lib/photoZoom';
 
 type Point = { x: number; y: number };
 type Props = {
@@ -27,6 +28,12 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
   const [imageError, setImageError] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const panRef = useRef<Point>({x:0,y:0});
+  const lastTap = useRef<{time:number;point:Point}|null>(null);
+  const lastTouchZoom = useRef(0);
 
   const pointers = useRef(new Map<number, Point>());
   const swipeStart = useRef<Point | null>(null);
@@ -41,14 +48,30 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
   const resetZoom = () => {
     zoomRef.current = 1;
     setZoom(1);
+    panRef.current = { x: 0, y: 0 };
     setPan({ x: 0, y: 0 });
   };
 
-  const applyZoom = (value: number) => {
-    const next = clamp(value, 1, 5);
+  const constrainPan = (point:Point, scale:number):Point => {
+    const stage=stageRef.current, image=imageRef.current;
+    if (!stage || !image || scale<=1) return {x:0,y:0};
+    return limitPhotoPan(point,scale,{x:image.offsetWidth,y:image.offsetHeight},{x:stage.clientWidth,y:stage.clientHeight});
+  };
+  const movePan = (point:Point, scale=zoomRef.current) => {
+    const next=constrainPan(point,scale);
+    panRef.current=next;
+    setPan(next);
+  };
+  const applyZoom = (value: number, anchor?:Point) => {
+    const next = clamp(value, 1, 6);
+    const stage=stageRef.current;
+    const rect=stage?.getBoundingClientRect();
+    const focus=anchor&&rect?{x:anchor.x-(rect.left+rect.width/2),y:anchor.y-(rect.top+rect.height/2)}:{x:0,y:0};
+    const ratio=next/zoomRef.current;
+    const old=panRef.current;
     zoomRef.current = next;
     setZoom(next);
-    if (next <= 1) setPan({ x: 0, y: 0 });
+    movePan(zoomPhotoAt(old,focus,ratio),next);
   };
 
   const zoomBy = (factor: number) => applyZoom(zoomRef.current * factor);
@@ -58,6 +81,7 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
     swipeStart.current = null;
     dragStart.current = null;
     pinchStart.current = null;
+    setDragging(false);
   };
 
   const goTo = (index: number) => {
@@ -120,7 +144,8 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
     if (pointers.current.size === 1) {
       const point = { x: event.clientX, y: event.clientY };
       swipeStart.current = point;
-      dragStart.current = { point, pan };
+      dragStart.current = { point, pan:panRef.current };
+      setDragging(true);
       pinchStart.current = null;
     } else if (pointers.current.size >= 2) {
       const [a, b] = Array.from(pointers.current.values());
@@ -128,7 +153,7 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
         distance: Math.max(1, distance(a, b)),
         zoom: zoomRef.current,
         center: midpoint(a, b),
-        pan,
+        pan:panRef.current,
       };
       swipeStart.current = null;
       dragStart.current = null;
@@ -142,23 +167,33 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
     if (pointers.current.size >= 2 && pinchStart.current) {
       const [a, b] = Array.from(pointers.current.values());
       const start = pinchStart.current;
-      const nextZoom = clamp(start.zoom * (distance(a, b) / Math.max(1, start.distance)), 1, 5);
+      const nextZoom = clamp(start.zoom * (distance(a, b) / Math.max(1, start.distance)), 1, 6);
       zoomRef.current = nextZoom;
       setZoom(nextZoom);
       const center = midpoint(a, b);
-      if (nextZoom <= 1.02) setPan({ x: 0, y: 0 });
-      else setPan({ x: start.pan.x + center.x - start.center.x, y: start.pan.y + center.y - start.center.y });
+      const rect=stageRef.current?.getBoundingClientRect();
+      const origin={x:(rect?.left||0)+(rect?.width||0)/2,y:(rect?.top||0)+(rect?.height||0)/2};
+      const ratio=nextZoom/start.zoom;
+      movePan({x:center.x-origin.x-(start.center.x-origin.x-start.pan.x)*ratio,y:center.y-origin.y-(start.center.y-origin.y-start.pan.y)*ratio},nextZoom);
       return;
     }
 
     if (pointers.current.size === 1 && zoomRef.current > 1.02 && dragStart.current) {
       const start = dragStart.current;
-      setPan({ x: start.pan.x + event.clientX - start.point.x, y: start.pan.y + event.clientY - start.point.y });
+      movePan({ x: start.pan.x + event.clientX - start.point.x, y: start.pan.y + event.clientY - start.point.y });
     }
   };
 
   const finishPointer = (event: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
     const start = swipeStart.current;
+    if (!cancelled && event.pointerType==='touch' && pointers.current.size===1 && start && Math.hypot(event.clientX-start.x,event.clientY-start.y)<12) {
+      const now=Date.now(), point={x:event.clientX,y:event.clientY}, previous=lastTap.current;
+      if(previous&&now-previous.time<350&&distance(previous.point,point)<35){
+        if(zoomRef.current>1.02) resetZoom(); else applyZoom(2.5,point);
+        lastTouchZoom.current=now;
+        lastTap.current=null;
+      } else lastTap.current={time:now,point};
+    }
     if (!cancelled && pointers.current.size === 1 && zoomRef.current <= 1.05 && start && hasMultiple) {
       const dx = event.clientX - start.x;
       const dy = event.clientY - start.y;
@@ -171,7 +206,7 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
     if (cancelled) {
       if (pointers.current.size === 1) {
         const [remaining] = Array.from(pointers.current.values());
-        dragStart.current = remaining ? { point: remaining, pan } : null;
+        dragStart.current = remaining ? { point: remaining, pan:panRef.current } : null;
         swipeStart.current = null;
         pinchStart.current = null;
       } else if (pointers.current.size === 0) {
@@ -182,7 +217,7 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
 
     if (pointers.current.size === 1) {
       const [remaining] = Array.from(pointers.current.values());
-      dragStart.current = remaining ? { point: remaining, pan } : null;
+      dragStart.current = remaining ? { point: remaining, pan:panRef.current } : null;
       swipeStart.current = null;
       pinchStart.current = null;
     } else if (pointers.current.size === 0) {
@@ -190,14 +225,21 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
     }
   };
 
-  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
-    // A rolagem comum não deve alterar o zoom nem reposicionar a imagem.
-    // No notebook, use Ctrl + roda para ampliar/reduzir.
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    event.stopPropagation();
-    zoomBy(Math.exp(-event.deltaY * 0.008));
-  };
+  useEffect(()=>{
+    const stage=stageRef.current;
+    if(!stage)return;
+    const handleWheel=(event:WheelEvent)=>{
+      event.preventDefault();
+      applyZoom(zoomRef.current*Math.exp(-clamp(event.deltaY,-100,100)*0.003),{x:event.clientX,y:event.clientY});
+    };
+    stage.addEventListener('wheel',handleWheel,{passive:false});
+    return()=>stage.removeEventListener('wheel',handleWheel);
+  },[currentSrc]);
+  useEffect(()=>{
+    const onResize=()=>movePan(panRef.current);
+    window.addEventListener('resize',onResize);
+    return()=>window.removeEventListener('resize',onResize);
+  },[]);
 
   return createPortal(
     <>
@@ -344,13 +386,14 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
         </header>
 
         <div
-          className={`mb-photo-viewer__stage${zoom > 1.02 ? ' is-zoomed' : ''}`}
+          ref={stageRef}
+          className={`mb-photo-viewer__stage${zoom > 1.02 ? ' is-zoomed' : ''}${dragging?' is-dragging':''}`}
           aria-label="Arraste para mover ou trocar de foto. Use dois dedos para ampliar."
           onDoubleClick={event => {
             if ((event.target as HTMLElement).closest('button')) return;
-            zoomRef.current > 1.02 ? resetZoom() : applyZoom(2);
+            if(Date.now()-lastTouchZoom.current<500)return;
+            zoomRef.current > 1.02 ? resetZoom() : applyZoom(2.5,{x:event.clientX,y:event.clientY});
           }}
-          onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={event => finishPointer(event)}
@@ -364,6 +407,7 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
           {currentSrc && !imageError && (
             <img
               key={currentSrc}
+              ref={imageRef}
               className="mb-photo-viewer__image"
               src={currentSrc}
               alt={`${title} — foto ${activeIndex + 1}`}
@@ -415,10 +459,10 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
           <div className="mb-photo-viewer__controls">
             <button type="button" className="mb-photo-viewer__control" onClick={() => zoomBy(1 / 1.2)} disabled={zoom <= 1.01} title="Diminuir zoom" aria-label="Diminuir zoom"><Minus size={18} /></button>
             <button type="button" className="mb-photo-viewer__control" onClick={resetZoom} title="Ajustar à tela" aria-label="Ajustar à tela"><RotateCcw size={16} /><span>{Math.round(zoom * 100)}%</span></button>
-            <button type="button" className="mb-photo-viewer__control" onClick={() => zoomBy(1.2)} disabled={zoom >= 4.99} title="Aumentar zoom" aria-label="Aumentar zoom"><Plus size={18} /></button>
+            <button type="button" className="mb-photo-viewer__control" onClick={() => zoomBy(1.3)} disabled={zoom >= 5.99} title="Aumentar zoom" aria-label="Aumentar zoom"><Plus size={18} /></button>
             {currentSrc && <a className="mb-photo-viewer__control" href={currentSrc} target="_blank" rel="noreferrer" title="Abrir imagem em nova guia"><ExternalLink size={17} /><span>Abrir original</span></a>}
           </div>
-          <span className="mb-photo-viewer__hint">Notebook: Ctrl + roda ou botões · Duplo clique: zoom · Arraste após ampliar · Celular: pinça para ampliar</span>
+          <span className="mb-photo-viewer__hint">Roda do mouse ou pinça para ampliar · Arraste para mover · Dois toques para aproximar</span>
         </footer>
       </div>
     </>,
