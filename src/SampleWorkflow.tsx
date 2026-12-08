@@ -15,6 +15,7 @@ import { buildOrderLookup, compareSampleOC, shouldSortProductionByOc, missingDat
 import { canonicalWorkshopName } from './lib/workshopNames';
 import { safeProviderMessage } from './lib/safeMessage';
 import { isAutoDeliveredSample, visibleSampleStage } from './lib/sampleStage';
+import { suggestionModels, warmSuggestionPhotos } from './lib/suggestionPhotos';
 
 // 'store' é conservado apenas para leitura de registros legados.
 // Novas alterações e a interface usam somente Em andamento e Pronto.
@@ -29,8 +30,9 @@ type View = 'samples' | 'cuts';
 type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; hideTailor:boolean; models: Model[] };
 function ReferenceSuggestions({reference,models,onOpen}:{reference:string;models:Model[];onOpen:(model:Model)=>void}) {
   const refs=normalizeReference(reference).split(' / ').filter(Boolean);
-  const matches=models.filter(m=>refs.length>0&&normalizeReference(m.reference).split(' / ').some(ref=>refs.includes(ref)));
-  return matches.length?<div className="suggestion-grid">{matches.map(m=><article className="suggestion-card" key={m.id}>{m.imageData||m.fallbackImageData?<button type="button" className="suggestion-image" onClick={()=>onOpen(m)}><img src={m.imageData||m.fallbackImageData} alt={`Modelo ${m.name}`} loading="lazy"/></button>:<div className="suggestion-placeholder">Sem foto cadastrada</div>}<strong>{m.name}</strong><span>{m.reference||'Sem referência'}</span></article>)}</div>:<div className="empty-state">{refs.length?'Nenhum modelo encontrado no catálogo para esta referência.':'Informe uma referência para ver os modelos.'}</div>;
+  const matches=suggestionModels(reference,models);
+  useEffect(()=>warmSuggestionPhotos(matches,true),[reference,models]);
+  return matches.length?<div className="suggestion-grid">{matches.map((m,i)=><article className="suggestion-card" key={m.id}>{m.imageData||m.fallbackImageData?<button type="button" className="suggestion-image" onClick={()=>onOpen(m)}><img src={m.imageData||m.fallbackImageData} alt={`Modelo ${m.name}`} loading={i<8?'eager':'lazy'} decoding="async"/></button>:<div className="suggestion-placeholder">Sem foto cadastrada</div>}<strong>{m.name}</strong><span>{m.reference||'Sem referência'}</span></article>)}</div>:<div className="empty-state">{refs.length?'Nenhum modelo encontrado no catálogo para esta referência.':'Informe uma referência para ver os modelos.'}</div>;
 }
 const MAX_DATA_LENGTH = 200000;
 const MAX_SAMPLE_PHOTOS = 3;
@@ -67,11 +69,13 @@ function SamplePhotoStack({
   sample,
   loadGallery,
   onOpen,
+  onMore,
 }: {
   db: Firestore;
   sample: Production;
   loadGallery: boolean;
   onOpen: (photos: string[], index: number) => void;
+  onMore?: (photos:string[]) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const galleryPromiseRef = useRef<Promise<string[]> | null>(null);
@@ -135,20 +139,15 @@ function SamplePhotoStack({
     };
   }, [loadExtraPhotos, sampleVersion]);
 
-  // CORREÇÃO: abre a foto imediatamente.
-  // O carregamento das fotos adicionais acontece em segundo plano.
-  const openAt = async (index: number) => {
-    let extras = extraPhotos;
-    if (loadGallery && extras.length === 0) {
-      extras = await loadExtraPhotos();
-    }
-
-    const allPhotos = [sample.imageData, ...extras]
-      .filter(Boolean)
-      .slice(0, MAX_SAMPLE_PHOTOS);
-
-    if (allPhotos.length) {
-      onOpen(allPhotos, Math.min(index, allPhotos.length - 1));
+  // Abre a foto clicada sem aguardar a rede; anexa a galeria ao terminar.
+  const openAt = (index: number) => {
+    const available=[sample.imageData,...extraPhotos].filter(Boolean).slice(0,MAX_SAMPLE_PHOTOS);
+    if (!available.length) return;
+    onOpen(available,Math.min(index,available.length-1));
+    if(loadGallery&&extraPhotos.length===0){
+      void loadExtraPhotos().then(extras=>{
+        if(extras.length)onMore?.([sample.imageData,...extras].filter(Boolean).slice(0,MAX_SAMPLE_PHOTOS));
+      });
     }
   };
 
@@ -292,6 +291,14 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
 
   useEffect(()=>setVisibleCount(48),[search,typeFilter,filter,view]);
   const displayed=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
+  useEffect(()=>{
+    if(!pageActive||view!=='samples'||!models.length)return;
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection;
+    if(connection?.saveData)return;
+    const references=[...new Set(displayed.slice(0,8).map(item=>item.reference).filter(Boolean))];
+    warmSuggestionPhotos(references.flatMap(ref=>suggestionModels(ref,models)).slice(0,24));
+  },[pageActive,view,displayed,models]);
+  const warmReference=(ref:string)=>warmSuggestionPhotos(suggestionModels(ref,models),true);
   // Consulta pontual: somente OCs dos cartões visíveis com REF, costureiro,
   // modelo ou quantidade ausentes. Não carrega todas as OCs ao abrir a página.
   // Sem permissão para Ordem de Corte, lê os dados já salvos na Amostra normalmente.
@@ -857,10 +864,10 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
 
       {loading?<div className="empty-state"><RefreshCw className="spin"/> Carregando produção...</div>:
       !filtered.length?<div className="empty-state"><Scissors size={28}/><strong>Nenhum registro encontrado</strong><span>{view === 'samples' ? 'Nenhuma amostra em andamento. Os cortes prontos ficam na aba Prontos de Cortes e fotos.' : 'Não há cortes nesta situação.'}</span></div>:
-      <div className="production-grid">{displayed.map(original=>{const p=currentInfo(original);const cardImage=p.imageData||'';return <article className={`production-card ${selectedCutIds.includes(p.id)?'bulk-card-selected':''} ${view==='samples'?'sample-card-clickable':''}`} key={p.id} onClick={view==='samples'?()=>setSuggestion(p):undefined}>
+      <div className="production-grid">{displayed.map(original=>{const p=currentInfo(original);const cardImage=p.imageData||'';return <article className={`production-card ${selectedCutIds.includes(p.id)?'bulk-card-selected':''} ${view==='samples'?'sample-card-clickable':''}`} key={p.id} onMouseEnter={view==='samples'?()=>warmReference(p.reference):undefined} onFocus={view==='samples'?()=>warmReference(p.reference):undefined} onTouchStart={view==='samples'?()=>warmReference(p.reference):undefined} onClick={view==='samples'?()=>setSuggestion(p):undefined}>
         {view==='cuts'&&selectionMode&&<label className="bulk-card-checkbox"><input type="checkbox" disabled={busy} aria-label={`Selecionar OC ${p.oc}`} checked={selectedCutIds.includes(p.id)} onChange={e=>setSelectedCutIds(ids=>e.target.checked?[...new Set([...ids,p.id])]:ids.filter(id=>id!==p.id))}/><span>Selecionar</span></label>}
 
-        <div className="production-photo">{cardImage?(view==='samples'?<button type="button" className="sample-card-image" onClick={()=>setSuggestion(p)} aria-label={`Ver detalhes da OC ${p.oc}`}><img src={cardImage} alt={`Foto de ${p.name}`} loading="lazy" decoding="async"/></button>:<SamplePhotoStack db={db} sample={p} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:p.name,reference:p.reference,oc:p.oc})}/>):<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}{view === 'cuts' && <span className={`production-status ${visibleSampleStage(p)}`}>{visibleSampleStage(p)==='in_progress'?'EM ANDAMENTO':'PRONTO'}</span>}</div>
+        <div className="production-photo">{cardImage?(view==='samples'?<button type="button" className="sample-card-image" onClick={()=>setSuggestion(p)} aria-label={`Ver detalhes da OC ${p.oc}`}><img src={cardImage} alt={`Foto de ${p.name}`} loading="lazy" decoding="async"/></button>:<SamplePhotoStack db={db} sample={p} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:p.name,reference:p.reference,oc:p.oc})} onMore={images=>setLightbox(current=>current?.oc===p.oc&&current.images[0]===p.imageData?{...current,images}:current)}/>):<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}{view === 'cuts' && <span className={`production-status ${visibleSampleStage(p)}`}>{visibleSampleStage(p)==='in_progress'?'EM ANDAMENTO':'PRONTO'}</span>}</div>
 
         <div className="production-details">
           {view==='samples'?<button type="button" className="production-oc sample-oc-button" onClick={()=>setSuggestion(p)}>OC {p.oc}</button>:<div className="production-oc">OC {p.oc}</div>}
@@ -890,7 +897,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
     {suggestion&&pageActive&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSuggestion(null)}}>
       <section className="modal modal-wide sample-detail-modal" role="dialog" aria-modal="true" aria-labelledby="suggestion-title">
         <div className="modal-head"><div><span className="eyebrow">OC {suggestion.oc}</span><h2 id="suggestion-title">{suggestion.name}</h2><p>{suggestion.reference||'Sem referência informada'}</p></div><button type="button" className="icon-button" aria-label="Fechar" onClick={()=>setSuggestion(null)}><X/></button></div>
-        <div className="sample-detail-layout"><div className="sample-detail-main"><div className="sample-detail-photo">{suggestion.imageData?<SamplePhotoStack db={db} sample={suggestion} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:suggestion.name,reference:suggestion.reference,oc:suggestion.oc})}/>:<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}</div><dl className="sample-detail-facts"><div><dt>OC</dt><dd>{suggestion.oc}</dd></div><div><dt>Referência</dt><dd>{suggestion.reference||'Sem código'}</dd></div><div><dt>Quantidade total</dt><dd>{suggestion.quantity||'A informar'}</dd></div><div><dt>Cadastrado</dt><dd>{humanDate(suggestion.createdAt)}</dd></div>{!hideTailor&&<div><dt>Costureiro</dt><dd>{canonicalWorkshopName(suggestion.tailor)}</dd></div>}</dl></div>
+        <div className="sample-detail-layout"><div className="sample-detail-main"><div className="sample-detail-photo">{suggestion.imageData?<SamplePhotoStack db={db} sample={suggestion} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:suggestion.name,reference:suggestion.reference,oc:suggestion.oc})} onMore={images=>setLightbox(current=>current?.oc===suggestion.oc&&current.images[0]===suggestion.imageData?{...current,images}:current)}/>:<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}</div><dl className="sample-detail-facts"><div><dt>OC</dt><dd>{suggestion.oc}</dd></div><div><dt>Referência</dt><dd>{suggestion.reference||'Sem código'}</dd></div><div><dt>Quantidade total</dt><dd>{suggestion.quantity||'A informar'}</dd></div><div><dt>Cadastrado</dt><dd>{humanDate(suggestion.createdAt)}</dd></div>{!hideTailor&&<div><dt>Costureiro</dt><dd>{canonicalWorkshopName(suggestion.tailor)}</dd></div>}</dl></div>
         <div className="sample-detail-suggestions"><h3>Sugestões de reposição</h3><p>Modelos da mesma referência. Toque na foto para ampliar.</p><ReferenceSuggestions reference={suggestion.reference} models={models} onOpen={m=>setLightbox({images:[m.imageData||m.fallbackImageData||''],index:0,name:m.name,reference:m.reference,oc:suggestion.oc})}/></div></div>
       </section></div>,document.body)}
     {lightbox&&<PhotoLightbox images={lightbox.images} initialIndex={lightbox.index} src={lightbox.images[lightbox.index]||lightbox.images[0]} title={lightbox.name} detail={`OC ${lightbox.oc} · ${lightbox.reference||'SEM CÓDIGO'}`} onClose={()=>setLightbox(null)}/>}

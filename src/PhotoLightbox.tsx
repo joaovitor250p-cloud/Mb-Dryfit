@@ -121,7 +121,7 @@ export default function PhotoLightbox({ src, images, initialIndex = 0, title, de
     setImageError(false);
     setImageLoading(true);
     clearGestures();
-  }, [initialIndex, sources.length]);
+  }, [initialIndex]);
 
   useEffect(() => {
     setImageError(false);
