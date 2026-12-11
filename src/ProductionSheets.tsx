@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { Building2, CalendarDays, CheckCircle2, ChevronDown, Clock3, FileText, PackageCheck, Printer, Search, Send, X, Layers, ClipboardCheck } from 'lucide-react';
+import { Building2, CalendarDays, CheckCircle2, ChevronDown, Clock3, FileText, PackageCheck, Printer, Search, Send, X, Layers, ClipboardCheck, UserCheck, BookmarkCheck } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, onSnapshot, query as firestoreQuery, serverTimestamp, setDoc, updateDoc, runTransaction, where, writeBatch, type Firestore } from 'firebase/firestore';
@@ -38,6 +38,16 @@ const paddedColors=(rows:ColorRow[]|null|undefined):ColorRow[]=>{
 const validQuantities=(rows:ColorRow[])=>rows.every(r=>(['p','m','g','gg','xg'] as const).every(k=>!r[k].trim()||(/^\d+$/.test(r[k].trim())&&Number.isSafeInteger(Number(r[k])))));
 const todayInputFromDate=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const todayInput=()=>todayInputFromDate(new Date());
+/** Costureiro escolhido (e tipo/valor) fica guardado neste aparelho até a ficha ser enviada. */
+type Choices={tailor:Record<string,string>;pieceType:Record<string,string>;price:Record<string,string>};
+const choicesKey=(uid:string)=>`mb-referencias:${uid}:sheet-distribution-choices`;
+const readChoices=(uid:string):Choices=>{
+  try{
+    const raw=JSON.parse(localStorage.getItem(choicesKey(uid))||'{}');
+    const part=(value:unknown):Record<string,string>=>value&&typeof value==='object'?Object.fromEntries(Object.entries(value as Record<string,unknown>).filter(([,item])=>typeof item==='string')) as Record<string,string>:{};
+    return {tailor:part(raw.tailor),pieceType:part(raw.pieceType),price:part(raw.price)};
+  }catch{return {tailor:{},pieceType:{},price:{}}}
+};
 const displayDate=(raw:string)=>/^\d{4}-\d{2}-\d{2}$/.test(raw)?`${raw.slice(8,10)}/${raw.slice(5,7)}/${raw.slice(0,4)}`:raw;
 const compareOcDesc=(a:{oc:string},b:{oc:string})=>{
  const digits=(oc:string)=>(String(oc||'').match(/\d+/)?.[0]||'').replace(/^0+/,'')||'0';
@@ -87,9 +97,10 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const [sheets,setSheets]=useState<Sheet[]>([]);
  const nextOc=useMemo(()=>nextProductionOc(sheets,orderOcs.map(oc=>({oc})),[{oc:lastCreatedOc}]),[sheets,orderOcs,lastCreatedOc]);
 
- const [pieceType,setPieceType]=useState<Record<string,string>>({});
- const [tailor,setTailor]=useState<Record<string,string>>({});
- const [priceOverride,setPriceOverride]=useState<Record<string,string>>({});
+ const [savedChoices]=useState(()=>readChoices(user.uid));
+ const [pieceType,setPieceType]=useState<Record<string,string>>(savedChoices.pieceType);
+ const [tailor,setTailor]=useState<Record<string,string>>(savedChoices.tailor);
+ const [priceOverride,setPriceOverride]=useState<Record<string,string>>(savedChoices.price);
  const [savedColors,setSavedColors]=useState<string[]>(()=>readStoredColors(user.uid));
  const [prices,setPrices]=useState<{reference:string;type:string;price:string}[]>([]);const [workshops,setWorkshops]=useState<{name:string;types:string[];specialPrices:{reference:string;type:string;price:string}[]}[]>([]);
  const [busy,setBusy]=useState(false);
@@ -133,6 +144,15 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  },[db,active,canViewOrders]);
  useEffect(()=>{if(!active||!canDistribute)return;return onSnapshot(collection(db,'reference_prices'),snap=>setPrices(snap.docs.map(x=>x.data() as {reference:string;type:string;price:string})),e=>setError(safeProviderMessage(e)));},[db,active,canDistribute]);
  useEffect(()=>{if(!active||!canDistribute)return;return onSnapshot(collection(db,'workshops'),snap=>setWorkshops(snap.docs.map(x=>x.data() as {name:string;types:string[];specialPrices:{reference:string;type:string;price:string}[]})),e=>setError(safeProviderMessage(e)));},[db,active,canDistribute]);
+ // Guarda as escolhas; some com as de fichas que já foram enviadas ou não existem mais.
+ useEffect(()=>{
+  try{
+   const waiting=new Set(sheets.filter(item=>item.status==='pending').map(item=>item.id));
+   const loaded=sheets.length>0;
+   const keep=(values:Record<string,string>)=>Object.fromEntries(Object.entries(values).filter(([key,value])=>!!value&&(!loaded||waiting.has(key.split(':')[0]))));
+   localStorage.setItem(choicesKey(user.uid),JSON.stringify({tailor:keep(tailor),pieceType:keep(pieceType),price:keep(priceOverride)}));
+  }catch{/* sem espaço ou bloqueado: a escolha só não fica guardada */}
+ },[tailor,pieceType,priceOverride,sheets,user.uid]);
  useEffect(()=>{if(!enfestoSheetId)setTab(initialTab==='create'?'drafts':'distribution')},[initialTab,enfestoSheetId]);
  useEffect(()=>setSavedColors(readStoredColors(user.uid)),[user.uid]);
  const getPrice=(sheet:Sheet,name:string,type:string)=>{
@@ -467,10 +487,23 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
     const value=selectedOffice?(priceOverride[priceId]??suggested):'';
     const known=prices.some(p=>p.reference.toUpperCase()===s.reference.trim().toUpperCase()&&normalizedGarmentType(p.type)===type);
     return <details className="sheet-distribution-item" key={s.id}>
-     <summary className="sheet-distribution-summary"><span className="sheet-oc-label">OC {s.oc}</span><span className="sheet-distribution-identifiers"><span className="sheet-distribution-ref">REF {s.reference||'—'}</span><span className="sheet-distribution-type">{(pieceType[s.id]??s.pieceType)||'TIPO NÃO INFORMADO'}</span></span><span className="sheet-status-pill is-pending">AGUARDANDO ENVIO</span><ChevronDown size={19}/></summary>
-     <div className="sheet-distribution-body">
-     <h3>{s.model||'Modelo não informado'}</h3>
-     <p className="sheet-card-meta"><b>CLIENTE: {(s.client||'MB').toLocaleUpperCase('pt-BR')}</b> · <b>REF {s.reference||'—'}</b> · {s.colors.filter(row=>row.cor.trim()).length} cores · <b>{sheetQuantity(s).toLocaleString('pt-BR')} peças</b></p>
+     <summary className="sheet-distribution-summary"><span className="sheet-oc-label">OC {s.oc}</span><span className="dist-sum-main"><strong>{s.model||'Modelo não informado'}</strong><small>REF {s.reference||'—'} · {sheetQuantity(s).toLocaleString('pt-BR')} peças</small></span><span className="sheet-distribution-type">{(pieceType[s.id]??s.pieceType)||'TIPO NÃO INFORMADO'}</span>{selectedOffice?<span className="sheet-status-pill is-ready"><UserCheck size={13}/> {selectedOffice}</span>:<span className="sheet-status-pill is-pending">AGUARDANDO ENVIO</span>}<ChevronDown size={19}/></summary>
+     <div className="sheet-distribution-body dist-body">
+     <aside className="dist-info">
+      <h3>Resumo da ficha</h3>
+      <dl>
+       <div><dt>Modelo</dt><dd>{s.model||'Modelo não informado'}</dd></div>
+       <div><dt>Cliente</dt><dd>{(s.client||'MB').toLocaleUpperCase('pt-BR')}</dd></div>
+       <div><dt>REF</dt><dd>{s.reference||'—'}</dd></div>
+       <div><dt>Total de peças</dt><dd>{sheetQuantity(s).toLocaleString('pt-BR')}</dd></div>
+       {s.fabric&&<div><dt>Tecido</dt><dd>{s.fabric}</dd></div>}
+      </dl>
+      <div className="dist-colors"><span>{s.colors.filter(row=>row.cor.trim()).length} cores</span>
+       <ul>{s.colors.filter(row=>row.cor.trim()).map((row,index)=><li key={index}><strong>{row.cor}</strong><em>{(['p','m','g','gg','xg'] as const).reduce((sum,key)=>sum+quantity(row[key]),0).toLocaleString('pt-BR')}</em></li>)}</ul>
+      </div>
+     </aside>
+     <div className="dist-form">
+     <h3 className="dist-form-title">Enviar para o costureiro</h3>
      <div className="sheet-send-fields">
       <label>Tipo da peça<input list={`sheet-types-${s.id}`} maxLength={80} value={pieceType[s.id]??s.pieceType??''} onChange={e=>{setPieceType(v=>({...v,[s.id]:e.target.value}));setTailor(v=>({...v,[s.id]:''}));setPriceOverride(v=>Object.fromEntries(Object.entries(v).filter(([key])=>!key.startsWith(s.id+':'))))}} placeholder="Ex.: Camiseta ou Bermuda"/><datalist id={`sheet-types-${s.id}`}>{TYPES.map(t=><option key={t} value={t}/>)}</datalist></label>
       <label className="sheet-tailor-picker">Costureiro / oficina * (obrigatório)<select required aria-label={`Costureiro para a OC ${s.oc}`} value={selectedOffice} disabled={!type} onChange={e=>setTailor(v=>({...v,[s.id]:e.target.value}))}>
@@ -483,11 +516,13 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
      {type&&!candidates.length&&<div className="sheet-price-warning">Nenhuma oficina compatível com {type}. Confira as categorias em Configurações → Oficinas e costureiros.</div>}
      {canAddTailor&&<button className="outline-button" type="button" onClick={onAddTailor}>+ Cadastrar novo costureiro</button>}
      {selectedOffice&&!known&&<div className="sheet-price-warning">Verifique a REF {s.reference}. Para REF nova, informe o valor por peça antes de enviar.</div>}
+     {selectedOffice&&<p className="dist-saved" role="status"><BookmarkCheck size={16}/><span><strong>{selectedOffice} fica marcado nesta ficha.</strong> Pode imprimir agora e só confirmar o envio quando quiser: a escolha continua aqui, mesmo se atualizar a página.</span></p>}
      {selectedOffice&&known&&<small className="sheet-price-note">Valor sugerido para {selectedOffice}: {Number.isFinite(parsePrice(suggested))?currency(parsePrice(suggested)):'A informar'}</small>}
      <div className="sheet-card-actions">
       
       <button type="button" className="primary-button" disabled={busy||!selectedOffice||!Number.isFinite(parsePrice(value))} onClick={()=>void assign(s)}><Send size={16}/>{busy?'Enviando...':'Confirmar envio e criar OC'}</button>
       <button type="button" className="outline-button" onClick={()=>print({...s,pieceType:type,assignedTailor:selectedOffice})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button>
+     </div>
      </div>
      </div>
     </details>;

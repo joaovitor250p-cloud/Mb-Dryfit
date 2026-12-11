@@ -377,3 +377,44 @@
   html body .app-shell .view-transition .combined-work-content .page-heading { flex-wrap: wrap; }
   html body .app-shell .view-transition .combined-work-content .page-heading > div:first-child { flex: 1 1 360px; max-width: none; }
 }
+
+/* Distribuição de fichas: lista e ficha aberta */
+@media screen {
+  html body .app-shell .sheets-page .sheet-distribution-item { border-radius: 16px; border: 1px solid var(--line); background: var(--panel); overflow: hidden; transition: box-shadow .15s, border-color .15s; }
+  html body .app-shell .sheets-page .sheet-distribution-item:hover { border-color: color-mix(in srgb, var(--mb-purple, #6858e8) 45%, var(--line)); }
+  html body .app-shell .sheets-page .sheet-distribution-item[open] { border-color: var(--mb-purple, #6858e8); box-shadow: 0 10px 28px rgba(60, 50, 140, .12); }
+  html body .app-shell .sheets-page .sheet-distribution-item:has(.sheet-status-pill.is-ready) { border-left: 5px solid #12a37a; }
+  html body .app-shell .sheets-page .sheet-distribution-summary { display: flex; align-items: center; gap: 14px; min-height: 0; padding: 12px 18px; }
+  .dist-sum-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .dist-sum-main strong { font-size: 15px; overflow-wrap: anywhere; }
+  .dist-sum-main small { color: var(--muted); font-size: 12px; font-weight: 700; }
+  html body .app-shell .sheets-page .sheet-distribution-summary .sheet-oc-label { padding: 8px 12px; font-size: 14px; border-radius: 10px; background: color-mix(in srgb, var(--mb-purple, #6858e8) 13%, var(--panel)); }
+  html body .app-shell .sheets-page .sheet-status-pill.is-ready { display: inline-flex; align-items: center; gap: 5px; color: #0f7a5c; background: rgba(18, 163, 122, .13); font-size: 11px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  html body .app-shell .sheets-page .sheet-distribution-body.dist-body { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 20px; padding: 18px 20px 22px; align-items: start; }
+  .dist-info { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
+  .dist-info h3, .dist-form-title { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .dist-info dl { margin: 0; display: grid; gap: 10px; }
+  .dist-info dl > div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+  .dist-info dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .dist-info dt { font-size: 12px; color: var(--muted); }
+  .dist-info dd { margin: 0; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+  .dist-colors > span { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .dist-colors ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .dist-colors li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; }
+  .dist-colors li em { font-style: normal; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--mb-purple, #6858e8) 14%, var(--panel)); color: var(--mb-purple, #6858e8); }
+  .dist-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  html body .app-shell .sheets-page .dist-form .sheet-send-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .dist-saved { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(18, 163, 122, .1); border: 1px solid rgba(18, 163, 122, .3); color: #0f6b52; font-size: 13px; }
+  .dist-saved svg { flex: none; margin-top: 1px; }
+  html body .app-shell .sheets-page .dist-form .sheet-card-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+  html body .app-shell .sheets-page .dist-form .sheet-card-actions .primary-button { flex: 1 1 240px; justify-content: center; min-height: 46px; }
+  html body .app-shell .sheets-page .dist-form .sheet-card-actions .outline-button { flex: 0 1 auto; min-height: 46px; }
+}
+@media screen and (max-width: 900px) {
+  html body .app-shell .sheets-page .sheet-distribution-body.dist-body { grid-template-columns: 1fr; padding: 14px; }
+}
+@media screen and (max-width: 700px) {
+  html body .app-shell .sheets-page .sheet-distribution-summary { flex-wrap: wrap; gap: 8px 10px; padding: 12px; }
+  .dist-sum-main { flex-basis: calc(100% - 90px); }
+  html body .app-shell .sheets-page .dist-form .sheet-send-fields { grid-template-columns: 1fr; }
+}
