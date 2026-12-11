@@ -1,0 +1,246 @@
+/* Layout compacto do MB REFERÊNCIAS.
+   Só muda a disposição na tela: não altera cores da marca, funções nem impressão.
+   Para voltar ao visual anterior, basta remover o import em main.tsx. */
+
+@media screen {
+
+  /* ---------- Cabeçalho e títulos ---------- */
+  html body .app-shell .topbar { height: 54px; min-height: 54px; }
+  html body .app-shell .breadcrumb > span,
+  html body .app-shell .breadcrumb > i { display: none; }
+  html body .app-shell .breadcrumb strong { font-size: 15px; }
+
+  html body .app-shell :is(.page-wrap, .order-page, .sheets-page, .enfesto-page, .purchases-page) { padding-top: 18px; }
+
+  html body .app-shell .view-transition :is(.page-heading, .order-heading, .sheet-page-heading, .enfesto-heading, .purchase-heading) {
+    margin: 0 0 12px; align-items: center; gap: 12px;
+  }
+  html body .app-shell .view-transition :is(.page-heading, .order-heading, .sheet-page-heading, .enfesto-heading, .purchase-heading) h1 {
+    font-size: 23px; line-height: 1.2; margin: 0;
+  }
+  html body .app-shell .view-transition :is(.page-heading, .order-heading, .sheet-page-heading, .enfesto-heading, .purchase-heading) p {
+    margin: 3px 0 0; font-size: 13px; line-height: 1.35;
+  }
+  /* A barra do topo já diz onde a pessoa está. */
+  html body .app-shell .view-transition :is(.page-heading, .order-heading, .sheet-page-heading, .enfesto-heading, .purchase-heading) .eyebrow,
+  html body .app-shell .order-heading > div:first-child > span:first-child,
+  html body .app-shell .page-brand-logo { display: none; }
+
+  /* ---------- Cartões de resumo ---------- */
+  html body .app-shell .stats-grid { gap: 10px; margin-bottom: 12px; }
+  html body .app-shell .stats-grid .stat-card { min-height: 0; padding: 10px 14px; gap: 12px; }
+  html body .app-shell .stats-grid .stat-card strong { font-size: 21px; line-height: 1.2; }
+  html body .app-shell .stats-grid .stat-card small { display: none; }
+  html body .app-shell .stats-grid .stat-icon { width: 34px; height: 34px; min-width: 34px; }
+
+  /* ---------- OCs e pagamentos: mesmo esquema, tudo mais à mão ---------- */
+  html body .app-shell .order-summary-filters { gap: 10px; margin-bottom: 12px; }
+  html body .app-shell .order-summary-filters .order-stat-button {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    min-height: 58px; padding: 10px 14px; gap: 8px; text-align: left;
+  }
+  html body .app-shell .order-summary-filters .order-stat-button strong { font-size: 22px; margin: 0; line-height: 1; }
+  html body .app-shell .order-summary-filters .order-stat-hint { display: none; }
+  html body .app-shell .order-summary-filters .order-stat-title { margin: 0; min-width: 0; }
+  html body .app-shell .order-summary-filters .order-stat-title small { white-space: normal; line-height: 1.2; }
+
+  html body .app-shell .order-tabs { margin-bottom: 10px; }
+  html body .app-shell .order-history-archive { margin-bottom: 10px; }
+  html body .app-shell .order-history-archive > summary { padding: 9px 14px; min-height: 0; font-size: 13px; }
+
+  html body .app-shell .order-toolbar {
+    display: grid; grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(0, 1fr));
+    gap: 8px; margin-bottom: 8px; align-items: center;
+  }
+  html body .app-shell .order-toolbar > * { min-width: 0; margin: 0; width: 100%; }
+  html body .app-shell .order-toolbar > label:not(.order-search) > svg { display: none; }
+  html body .app-shell .order-toolbar select { width: 100%; min-width: 0; height: 40px; }
+  html body .app-shell .order-toolbar .order-search { height: 40px; }
+
+  html body .app-shell .order-summary-head { display: none; }
+  html body .app-shell .order-helper { margin: 0 0 6px; font-size: 12px; }
+
+  html body .app-shell .order-scroll { max-height: max(360px, calc(100dvh - 130px)) !important; }
+  html body .app-shell .order-scroll .order-table {
+    min-width: 100% !important; width: max-content !important; font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+  html body .app-shell .order-scroll .order-table :is(th, td) { padding: 8px 9px; }
+  html body .app-shell .order-scroll .order-table th { white-space: nowrap; font-size: 11px; }
+  html body .app-shell .order-scroll .order-table .order-model {
+    min-width: 170px !important; max-width: 230px !important; white-space: normal; line-height: 1.3;
+  }
+  html body .app-shell .order-scroll .order-table tbody tr:nth-child(even) td { background: var(--panel2); }
+  html body .app-shell .order-scroll .order-table tbody tr:hover td { background: color-mix(in srgb, var(--teal) 9%, var(--panel)); }
+
+  /* ENTREGAR / Editar ficam sempre visíveis, sem rolar para a direita. */
+  html body .app-shell .order-scroll .order-table th:last-child,
+  html body .app-shell .order-scroll .order-table td.order-editcell {
+    position: sticky; right: 0; min-width: 0; border-left: 1px solid var(--line);
+    box-shadow: -8px 0 12px -10px rgba(20, 30, 50, .35);
+  }
+  html body .app-shell .order-scroll .order-table th:last-child { z-index: 6; }
+  html body .app-shell .order-scroll .order-table td.order-editcell { z-index: 3; white-space: nowrap; }
+  html body .app-shell .order-scroll .order-table tbody tr:nth-child(odd) td.order-editcell { background: var(--panel); }
+  html body .app-shell .order-editcell button { margin: 0 4px 0 0; padding: 6px 9px; min-height: 32px; vertical-align: middle; }
+  html body .app-shell .order-editcell .order-delete-button { font-size: 0; gap: 0; width: 32px; padding: 0; justify-content: center; }
+  html body .app-shell .order-editcell .order-delete-button svg { width: 15px; height: 15px; }
+
+  /* Pagamento de sexta */
+  html body .app-shell .order-friday .order-stats { gap: 10px; margin-bottom: 10px; }
+  html body .app-shell .order-friday .order-stats > div { padding: 10px 14px; }
+  html body .app-shell .order-friday-head p,
+  html body .app-shell .order-payment-guidance { font-size: 12px; line-height: 1.4; max-width: 78ch; }
+
+  /* ---------- Catálogo e amostras ---------- */
+  html body .app-shell .catalog-panel { padding: 12px; }
+  html body .app-shell .production-toolbar { margin-bottom: 10px; }
+  html body .app-shell .production-grid { grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 12px; }
+  html body .app-shell .production-grid .production-photo { aspect-ratio: 1 / 1; height: auto; min-height: 0; }
+  html body .app-shell .production-grid .production-photo img { width: 100%; height: 100%; object-fit: contain; }
+  html body .app-shell .production-grid .production-details { padding: 10px; }
+  html body .app-shell .production-grid .production-details h3 { font-size: 13px; line-height: 1.3; margin: 0 0 4px; }
+  html body .app-shell .production-grid .production-details dl { margin: 6px 0; gap: 4px; font-size: 12px; }
+
+  html body .app-shell .model-card-actions { display: grid; grid-template-columns: 1fr 34px 34px 34px; gap: 5px; margin-top: 8px; }
+  html body .app-shell .model-card-actions button { min-width: 0; width: 100%; height: 34px; min-height: 34px; padding: 0; margin: 0; justify-content: center; }
+  /* Editar com texto; imprimir e trocar foto só com o ícone (o nome aparece ao passar o mouse). */
+  html body .app-shell .model-card-actions .outline-button:nth-child(3) { order: -1; gap: 5px; }
+  html body .app-shell .model-card-actions .outline-button:nth-child(-n+2) { font-size: 0; gap: 0; }
+
+  /* ---------- Gastos, informações e oficinas em lista enxuta ---------- */
+  html body .app-shell .simple-list { gap: 8px; }
+  html body .app-shell .expense-card { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 0; }
+  html body .app-shell .expense-card .expense-card-toggle { flex: 1; min-width: 0; padding: 0; }
+  html body .app-shell .expense-card .expense-amount { font-size: 17px; }
+  html body .app-shell .expense-card .expense-amount-wrap small { display: none; }
+  html body .app-shell .expense-card .expense-row-actions { margin: 0; padding: 0; border: 0; flex: none; }
+  html body .app-shell .office-directory-row { padding-top: 10px; padding-bottom: 10px; }
+
+  /* ---------- Fichas e enfesto ---------- */
+  html body .app-shell .creator-stage-tiles { gap: 10px; margin-bottom: 10px; }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile { min-height: 0; padding: 12px 14px; gap: 6px; }
+  html body .app-shell .creator-toolbar { margin-bottom: 10px; }
+  html body .app-shell .creator-stage-heading h2 { font-size: 18px; margin: 0; }
+  html body .app-shell .creator-stage-heading p { font-size: 12px; margin: 3px 0 8px; }
+  html body .app-shell .enfesto-kpis { gap: 10px; margin-bottom: 10px; }
+}
+
+/* Computador: menu mais estreito e que cabe inteiro na tela. */
+@media screen and (min-width: 901px) {
+  html body .app-shell .sidebar { width: 224px; padding: 12px 10px 10px; }
+  html body .app-shell .main-content { margin-left: 224px; }
+  html body .app-shell .sidebar-brand { padding: 0 6px 10px; gap: 9px; }
+  html body .app-shell .sidebar-brand .sidebar-logo { width: 40px; height: 40px; }
+  html body .app-shell .sidebar-brand span { display: none; }
+  html body .app-shell .sidebar-nav-group { gap: 1px; margin: 0 0 6px; padding: 0; }
+  html body .app-shell .sidebar .nav-label { margin: 6px 8px 2px; padding: 0; font-size: 10px; }
+  html body .app-shell .sidebar .nav-item { min-height: 32px; height: 32px; padding: 0 10px; margin: 0; gap: 10px; font-size: 13px; }
+  html body .app-shell .sidebar .nav-item svg { width: 16px; height: 16px; }
+  html body .app-shell .sidebar-bottom { padding-top: 6px; gap: 4px; }
+}
+
+/* Tablet e celular */
+@media screen and (max-width: 900px) {
+  html body .app-shell .order-toolbar { grid-template-columns: 1fr 1fr; }
+  html body .app-shell .order-toolbar .order-search { grid-column: 1 / -1; }
+}
+
+@media screen and (max-width: 700px) {
+  html body .app-shell :is(.page-wrap, .order-page, .sheets-page, .enfesto-page, .purchases-page) { padding-top: 12px; }
+  html body .app-shell .view-transition :is(.page-heading, .order-heading, .sheet-page-heading, .enfesto-heading, .purchase-heading) p { display: none; }
+  html body .app-shell .order-summary-filters { grid-template-columns: 1fr 1fr; gap: 8px; }
+  html body .app-shell .order-helper > span:last-child { display: none; }
+  /* No celular a coluna fixa de ações cobriria a planilha: ela volta a rolar junto. */
+  html body .app-shell .order-scroll .order-table th:last-child,
+  html body .app-shell .order-scroll .order-table td.order-editcell { position: static; box-shadow: none; }
+  html body .app-shell .order-scroll .order-table .order-model { min-width: 130px !important; max-width: 160px !important; }
+  html body .app-shell .production-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  html body .app-shell .model-card-actions { grid-template-columns: 1fr 1fr 1fr; }
+  html body .app-shell .model-card-actions .outline-button:nth-child(3) { grid-column: 1 / -1; }
+  html body .app-shell .expense-card { flex-wrap: wrap; }
+  html body .app-shell .expense-card .expense-card-toggle { flex-basis: 100%; }
+}
+
+/* Acabamentos conferidos na prévia */
+@media screen and (min-width: 901px) {
+  html body .app-shell .sidebar .nav-item { min-height: 30px; height: 30px; font-size: 12.5px; }
+  html body .app-shell .sidebar .nav-item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html body .app-shell .sidebar .nav-label { margin-top: 4px; }
+  html body .app-shell .view-transition .page-heading { flex-wrap: nowrap; }
+  html body .app-shell .view-transition .page-heading .heading-actions { flex: none; flex-wrap: nowrap; }
+}
+
+@media screen {
+  /* Fichas, distribuição, compras, amostras, enfesto e preços: menos altura, mesmo conteúdo */
+  html body .app-shell .sheet-eyebrow,
+  html body .app-shell .samples-count-card small,
+  html body .app-shell .ref-price-spark,
+  html body .app-shell .ref-price-section-title > span { display: none; }
+  html body .app-shell .samples-count-strip { gap: 10px; margin-bottom: 12px; }
+  html body .app-shell .samples-count-strip .samples-count-card { min-height: 0; padding: 10px 14px; }
+  html body .app-shell .combined-work-tabs { margin-bottom: 0; }
+
+  html body .app-shell .creator-stage-tiles .creator-stage-tile > * { margin-top: 0; margin-bottom: 0; }
+
+  html body .app-shell .sheet-tabs { margin-bottom: 8px; gap: 8px; }
+  html body .app-shell .sheet-tabs button { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
+  html body .app-shell .sheet-view-head p { font-size: 12px; margin: 3px 0 0; }
+  html body .app-shell .sheet-view-head h2 { font-size: 18px; margin: 0; }
+  html body .app-shell .sheet-distribution-stats { gap: 10px; margin: 10px 0; }
+  html body .app-shell .sheet-distribution-stats > div { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 10px 14px; }
+  html body .app-shell .sheet-distribution-stats > div strong { margin: 0 0 0 auto; font-size: 21px; }
+  html body .app-shell .sheet-distribution-summary { min-height: 0; padding-top: 10px; padding-bottom: 10px; }
+
+  html body .app-shell .purchase-kpis { gap: 10px; margin-bottom: 10px; }
+  html body .app-shell .purchase-kpis > div { display: flex; align-items: center; justify-content: space-between; min-height: 0; padding: 10px 14px; }
+  html body .app-shell .purchase-kpis > div strong { margin: 0; font-size: 21px; }
+  html body .app-shell .purchase-indicators { gap: 10px; margin-bottom: 10px; }
+  html body .app-shell .purchase-indicators .purchase-indicator { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 0; padding: 12px 14px; text-align: left; }
+  html body .app-shell .purchase-indicators .purchase-indicator strong { margin: 0; }
+  html body .app-shell .purchase-indicators .purchase-indicator small { margin-left: auto; text-align: right; }
+
+  html body .app-shell .enfesto-list .enfesto-sheet { min-height: 0; padding: 10px 12px; gap: 3px; }
+
+  html body .app-shell .ref-price-search-panel,
+  html body .app-shell .ref-price-edit-panel { padding: 12px 14px; margin-bottom: 10px; }
+  html body .app-shell .ref-price-search-intro p,
+  html body .app-shell .ref-price-section-title p { display: none; }
+  html body .app-shell .ref-price-search-intro h2,
+  html body .app-shell .ref-price-section-title h2 { font-size: 15px; margin: 0; }
+
+  /* Pagamento de sexta: cada OC em uma linha, valor e botões juntos à direita */
+  html body .app-shell .order-friday .order-payment-line {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; padding: 10px 0;
+  }
+  html body .app-shell .order-friday .order-payment-info { flex: 1 1 320px; min-width: 0; }
+  html body .app-shell .order-friday .order-payment-net { font-size: 17px; min-width: 110px; text-align: right; }
+  html body .app-shell .order-friday .order-payment-review-hint { flex-basis: 100%; }
+  html body .app-shell .order-office > summary { padding-top: 10px; padding-bottom: 10px; }
+}
+
+@media screen and (min-width: 901px) {
+  html body .app-shell .sidebar .sidebar-bottom { padding-top: 4px; }
+  html body .app-shell .sidebar .sidebar-sync { padding-top: 2px; padding-bottom: 2px; }
+  html body .app-shell .sidebar .user-mini { padding-top: 6px; padding-bottom: 6px; }
+  html body .app-shell .sidebar .nav-item { min-height: 29px; height: 29px; }
+}
+
+@media screen and (max-width: 700px) {
+  html body .app-shell .purchase-indicators .purchase-indicator small { display: none; }
+}
+
+@media screen and (max-width: 700px) {
+  html body .app-shell .order-summary-filters .order-stat-button:last-child { grid-column: 1 / -1; }
+}
+
+@media screen {
+  html body .app-shell .order-friday-head { margin-bottom: 8px; align-items: center; }
+  html body .app-shell .order-friday-head h2 { font-size: 17px; margin: 0 0 2px; }
+  html body .app-shell .order-friday-head p { margin: 0; }
+  html body .app-shell .order-friday .order-stats > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 0; }
+  html body .app-shell .order-friday .order-stats > div strong { margin: 0; font-size: 19px; }
+  html body .app-shell .order-friday .order-picker-area,
+  html body .app-shell .order-friday .order-payment-guidance { margin: 0 0 8px; }
+  html body .app-shell .order-friday .order-payment-guidance { padding: 8px 12px; max-width: none; }
+  html body .app-shell .order-friday .order-friday-pix { padding: 8px 12px; }
+}
