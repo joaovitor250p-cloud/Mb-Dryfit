@@ -4,7 +4,7 @@ import { useContext, useEffect, useMemo, useState, useRef, type MouseEvent } fro
 import type { User } from 'firebase/auth';
 import type { Firestore, DocumentData, UpdateData } from 'firebase/firestore';
 import { collection, doc, getDoc, getDocs, query as fsQuery, where, runTransaction, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch, deleteDoc } from 'firebase/firestore';
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, Clock3, Copy, Download, Edit3, Filter, Plus, Search, ShieldAlert, Trash2, UploadCloud, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, Clock3, Copy, Download, Edit3, Filter, Plus, Search, ShieldAlert, Trash2, Wallet, X } from 'lucide-react';
 import { MODEL_TYPE_OPTIONS, matchesModelSearch, matchesModelType, type ModelType } from './lib/modelTypes';
 import { PageActiveContext, readPageMemory, usePageMemory } from './lib/pageMemory';
 import {isProtectedProductionOc} from './lib/sheetOcSequence';
@@ -59,7 +59,6 @@ const paid=(o:Order)=>o.paymentDone.trim().toUpperCase()==='OK';
 const calcDiscount=(o:Order):number|null=>o.defects.trim()&&o.discountPiece.trim()&&Number.isFinite(num(o.defects))&&Number.isFinite(num(o.discountPiece))?integer(o.defects)*num(o.discountPiece):null;
 const calcNet=(o:Order):number|null=>o.qty.trim()&&o.piecePrice.trim()&&Number.isFinite(num(o.qty))&&Number.isFinite(num(o.piecePrice))?Math.max(0,integer(o.qty)*num(o.piecePrice)-(Number.isFinite(num(o.discountTotal))?num(o.discountTotal):0)):null;
 const recalc=(o:Order):Order=>{const v={...o},discount=calcDiscount(v);if(discount!==null)v.discountTotal=moneyText(discount);const net=calcNet(v);if(!v.manualTotal&&net!==null)v.total=moneyText(net);return v};
-const asSeed=(r:Record<string,unknown>):Order=>{const o={...fresh(),...Object.fromEntries(fields.map(k=>[k,k==='paymentDone'?(String(r[k]||'').toUpperCase()==='OK'?'OK':''):String(r[k]??'')])),id:'legado_'+String(r.id||'').replace(/[^a-zA-Z0-9_-]/g,''),source:'planilha_original',manualTotal:false} as Order;const net=calcNet(o);o.manualTotal=net===null||!Number.isFinite(num(o.total))||Math.abs(net-num(o.total))>0.01;return o;};
 const csvEsc=(s:unknown)=>'"'+String(s??'').replace(/"/g,'""')+'"';
 function download(data:string,name:string,type='text/csv;charset=utf-8') {const blob=new Blob(['\ufeff',data],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
 const dateKeys=new Set<DataField>(['entry','sent','due','deliveredAt','paidAt']);
@@ -711,12 +710,6 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     }if(!toISO(toBR(fridayDate)))return notify('Selecione uma sexta-feira válida antes de pagar.',true);const sum=items.reduce((a,x)=>a+num(x.total),0);const paymentDate=toBR(fridayDate);if(!window.confirm(`Confirmar pagamento de ${items.length} OC(s) no valor total de ${brl(sum)}? A data ${paymentDate} será registrada em Ordem de Corte e as OCs ficarão com status PAGO.`))return;setBusy(true);
     try{for(let i=0;i<items.length;i+=150){const batch=writeBatch(db);items.slice(i,i+150).forEach(o=>batch.update(doc(db,'cut_orders',o.id),{paymentDone:'OK',paidAt:paymentDate,updatedBy:user.uid,updatedAt:serverTimestamp()}));await batch.commit()}notify(`${items.length} OC(s) pagas em ${paymentDate}. Pagamento e data atualizados em Ordem de Corte. OCs pagas removidas da lista da semana e mantidas no histórico.`)}catch(e){notify(errorText(e),true)}finally{setBusy(false)}
   };
-  const initialImport=async()=>{if(!isAdmin||busy)return;setBusy(true);try{const module=await import('./lib/cutOrderSeed.json');const original=(module.default as Record<string,unknown>[]).map(asSeed);const missing=original.filter(o=>!rows.some(x=>x.id===o.id||(!x.id.startsWith('legado_')&&x.oc.trim()===o.oc.trim())));
-      if(!missing.length){notify('As 720 OCs da planilha já foram importadas. Nenhuma duplicação.');return}
-      if(!window.confirm(`Importar ${missing.length} das 720 OCs históricas para o sistema? Os documentos existentes não serão substituídos. Confira primeiro o backup do aplicativo.`))return;
-      let added=0;for(let i=0;i<missing.length;i+=150){const batch=writeBatch(db);missing.slice(i,i+150).forEach(o=>batch.set(doc(db,'cut_orders',o.id),{...Object.fromEntries(fields.map(k=>[k,o[k]])),manualTotal:o.manualTotal,source:'planilha_original',createdAt:serverTimestamp(),createdBy:user.uid,updatedAt:serverTimestamp(),updatedBy:user.uid}));await batch.commit();added+=Math.min(150,missing.length-i)}notify(`${added} OCs importadas para Ordem de Corte.`)
-    }catch(e){notify(errorText(e),true)}finally{setBusy(false)}
-  };
   const downloadCsv=(list:Order[],prefix:string)=>{const header=[...fields];download([header.map(k=>csvEsc(names[k])).join(';'),...list.map(o=>header.map(k=>csvEsc(o[k])).join(';'))].join('\r\n'),`${prefix}_${today()}.csv`)};
   const downloadJson=()=>download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),rows},null,2),`BACKUP_ORDEM_DE_CORTE_${today()}.json`,'application/json;charset=utf-8');
   const amount=readyForPayment.reduce((a,x)=>a+num(x.total),0);
@@ -743,7 +736,6 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         <span className="order-stat-title"><Wallet size={17}/><small>Entregues a pagar</small></span><strong>{awaitingPayment.length.toLocaleString('pt-BR')}</strong><span className="order-stat-hint">Ver OCs pendentes</span>
       </button>
     </div>
-    {isAdmin&&rows.filter(o=>o.id.startsWith('legado_')).length<720&&<div className="order-seed"><div><strong><UploadCloud size={17}/> Importação inicial da planilha</strong><p>As 720 OCs históricas estão disponíveis para importar uma vez, com nomes, valores, datas e a OC duplicada preservados. Não substitui documentos já importados.</p></div><button type="button" className="outline-button" disabled={busy} onClick={()=>void initialImport()}>{busy?'Importando...':'Importar planilha (720)'}</button></div>}
     <div className="order-tabs"><button className={!showFriday?'active':''} onClick={()=>setShowFriday(false)}><ClipboardList size={15}/> Planilha de OCs</button><button className={showFriday?'active':''} onClick={()=>setShowFriday(true)}><CalendarDays size={15}/> Pagamento de sexta-feira</button></div>
     {showFriday?<section className="order-friday"><div className="order-friday-head"><div><h2>Pagamento da semana</h2><p>As OCs <strong>ENTREGUES e ainda não pagas</strong> aparecem automaticamente por costureiro, inclusive entregas de semanas anteriores. A sexta-feira <strong>{toBR(fridayDate)}</strong> é a data do fechamento, não um filtro de seleção manual.</p></div><label>Sexta-feira<input type="date" value={fridayDate} onChange={e=>{if(!e.target.value)return;const selected=friday(e.target.value);if(selected){setFridayDate(selected);setPaymentMonth(selected.slice(0,7));setPaymentPickerOpen(false);setPaymentSearch('');}}}/></label></div><div className="order-stats"><div><small>A pagar nesta sexta</small><strong>{brl(amount)}</strong></div><div><small>Oficinas</small><strong>{groups.length}</strong></div><div><small>OCs pendentes</small><strong>{eligible.length}</strong></div><div><small>Precisam conferir</small><strong>{review.length}</strong></div></div>
       

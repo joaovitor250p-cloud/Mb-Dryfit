@@ -10,7 +10,7 @@ const ts=require('typescript');
 function paymentHarness(confirm=true){
   const source=fs.readFileSync(path.join(__dirname,'../src/CutOrders.tsx'),'utf8');
   const start=source.indexOf('const markPaid=');
-  const end=source.indexOf('const initialImport=',start);
+  const end=source.indexOf('const downloadCsv=',start);
   assert.ok(start>=0&&end>start);
   const code=ts.transpileModule(source.slice(start,end)+'\nexports.markPaid=markPaid;',{
     compilerOptions:{target:ts.ScriptTarget.ES2020}
