@@ -785,7 +785,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         {paymentSearch.trim()&&<div className="order-manual-results">
           {!paymentMatches.length&&<p>Nenhuma OC encontrada. Confira o número na planilha.</p>}
           {paymentMatches.map(o=><div className="order-manual-row" key={o.id}>
-            <div><strong>OC {o.oc} — {o.model}</strong><small>{officeLabel(o.office)} · {o.qty||'Sem quantidade'} peças · Entregue: {o.deliveredAt||'sem data'} · {money(o.total)} · {done(o)?'ENTREGUE':'EM ANDAMENTO'}</small>
+            <div><strong>OC {o.oc}{o.ref?` · REF ${o.ref}`:''} — {o.model}</strong><small>{officeLabel(o.office)} · {o.qty||'Sem quantidade'} peças · Entregue: {o.deliveredAt||'sem data'} · {money(o.total)} · {done(o)?'ENTREGUE':'EM ANDAMENTO'}</small>
               {num(o.defects)>0&&<small>{o.defects} com defeito · Desconto por peça: {money(o.discountPiece)} · Total descontado: {money(o.discountTotal)}</small>}</div>
             {paid(o)?<button type="button" className="outline-button" disabled={busy} onClick={()=>void undoPaid(o)}>Desmarcar pago</button>
               :<button type="button" className="outline-button" disabled={busy} onClick={()=>addPaymentOC(o)}>{eligible.some(item=>item.id===o.id)?'Conferir / localizar':'Adicionar / conferir'}</button>}
@@ -793,7 +793,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         </div>}
         {!!manualPaymentIds.length&&<div className="order-selected-ocs">
           <strong>OCs selecionadas para esta sexta-feira ({manualPaymentIds.length})</strong>
-          {manualPaymentIds.map(id=>{const o=rows.find(row=>row.id===id);return o?<div key={id} className="order-manual-row"><span>OC {o.oc} · {officeLabel(o.office)} · Entregue: {o.deliveredAt||'sem data'} · {money(o.total)}</span><button type="button" className="outline-button" disabled={busy} onClick={()=>preparePayment(o)}>Conferir entrega / defeitos</button><button type="button" className="outline-button" onClick={()=>removeQueuedPayment(id)} disabled={busy}>Remover seleção</button></div>:null})}
+          {manualPaymentIds.map(id=>{const o=rows.find(row=>row.id===id);return o?<div key={id} className="order-manual-row"><span>OC {o.oc}{o.ref?` · REF ${o.ref}`:''} · {officeLabel(o.office)} · Entregue: {o.deliveredAt||'sem data'} · {money(o.total)}</span><button type="button" className="outline-button" disabled={busy} onClick={()=>preparePayment(o)}>Conferir entrega / defeitos</button><button type="button" className="outline-button" onClick={()=>removeQueuedPayment(id)} disabled={busy}>Remover seleção</button></div>:null})}
           <small>OCs pagas saem da lista. As seleções desta sexta não são transferidas para a próxima semana.</small>
         </div>}
       </section>}</div>}
@@ -802,7 +802,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         <div className="order-friday-pix"><span><b>PIX da oficina</b><small>{pix||'Não cadastrado em Configurações → Oficinas'}</small></span>{pix&&<button className="outline-button" type="button" onClick={()=>void copyPix(pix,g.name)}><Copy size={14}/> Copiar PIX</button>}</div>
         {g.list.map(o=><div className="order-office-line order-payment-line" key={o.id}>
           <div className="order-payment-info">
-            <header><span className="order-pay-oc">OC {o.oc}</span><strong>{o.model}</strong></header>
+            <header><span className="order-pay-oc">OC {o.oc}</span>{o.ref&&<span className="order-pay-ref">REF {o.ref}</span>}<strong>{o.model}</strong></header>
             <dl>
               <div><dt>Entregue em</dt><dd>{o.deliveredAt||'Não informada'}</dd></div>
               <div><dt>Quantidade</dt><dd>{o.qty||'—'} peças</dd></div>
@@ -833,7 +833,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         <div className="order-month-history-heading"><div><strong>Histórico de pagamentos por mês</strong><small>Pagamentos concluídos saem da lista da semana e ficam salvos neste histórico e na OC original.</small></div><label>Consultar mês <select aria-label="Mês do histórico de pagamentos" value={paymentMonth} onChange={e=>selectMonth(e.target.value)}>{monthOptions.map(month=><option key={month} value={month}>{monthLabel(month)}{month===monthNow()?' · atual':''}</option>)}</select></label></div>
         <div className="order-month-history-numbers"><div><small>OCs pagas em {monthLabel(paymentMonth)}</small><strong>{monthlyPaid.length}</strong></div><div><small>Total registrado como pago</small><strong>{brl(monthlyTotal)}</strong></div></div>
         <details className="order-month-details" onToggle={e=>setMonthlyDetailsOpen(e.currentTarget.open)}><summary>Ver pagamentos registrados neste mês ({monthlyPaid.length})</summary>
-          {monthlyDetailsOpen&&(monthlyPaid.length?monthlyPaid.map(o=><div className="order-office-line" key={o.id}><span>OC {o.oc} · {officeLabel(o.office)} · {o.paidAt}</span><strong>{money(o.total)}</strong>{canEdit&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void undoPaid(o)}>Desmarcar pagamento</button>}</div>):<p>Nenhum pagamento registrado neste mês.</p>)}
+          {monthlyDetailsOpen&&(monthlyPaid.length?monthlyPaid.map(o=><div className="order-office-line" key={o.id}><span>OC {o.oc}{o.ref?` · REF ${o.ref}`:''} · {officeLabel(o.office)} · {o.paidAt}</span><strong>{money(o.total)}</strong>{canEdit&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void undoPaid(o)}>Desmarcar pagamento</button>}</div>):<p>Nenhum pagamento registrado neste mês.</p>)}
         </details>
       </div>
 

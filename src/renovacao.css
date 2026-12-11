@@ -347,6 +347,7 @@
   html body .app-shell .order-friday .order-payment-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .order-payment-info header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   .order-pay-oc { padding: 4px 10px; border-radius: 8px; background: color-mix(in srgb, #6858e8 13%, var(--panel)); color: #6858e8; font-weight: 800; white-space: nowrap; }
+  .order-pay-ref { padding: 3px 9px; border-radius: 8px; border: 1px solid color-mix(in srgb, #6858e8 35%, var(--panel)); font-weight: 800; white-space: nowrap; }
   .order-payment-info header strong { font-size: 15px; }
   .order-payment-info dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
   .order-payment-info dt { font-size: 11px; color: var(--muted); }
