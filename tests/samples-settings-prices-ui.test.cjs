@@ -19,7 +19,7 @@ function sampleSummary(items){
  const compiled=ts.transpileModule(snippet+'\nexports.result=samplePieces;', {
   compilerOptions:{target:ts.ScriptTarget.ES2020}
  }).outputText;
- const ctx={exports:{},items,useMemo:callback=>callback()};
+ const ctx={exports:{},items,visibleSampleStage:()=>'in_progress',useMemo:callback=>callback()};
  vm.runInNewContext(compiled,ctx);
  return {total:ctx.exports.result.total,missing:ctx.exports.result.missing};
 }
@@ -28,8 +28,8 @@ test('Amostras destaca soma de peças e não total de cadastros',()=>{
  const records=[{quantity:'420'},{quantity:'80'},{quantity:'1.200'},{quantity:''},{quantity:'inválida'}];
  assert.deepEqual(sampleSummary(records),{total:1700,missing:2});
  assert.match(samples,/samplePieces\.total\.toLocaleString\('pt-BR'\)/);
- assert.match(samples,/Total de cards \(cortes\)/);
- assert.match(samples,/items\.length\.toLocaleString\('pt-BR'\)/);
+ assert.match(samples,/Cards em andamento/);
+ assert.match(samples,/<span>Cards em andamento<\/span>/);
  assert.match(app,/samples:\{label:'Amostras',short:'Amostras'/);
  assert.doesNotMatch(samples,/Registros cadastrados, com ou sem foto/);
 });

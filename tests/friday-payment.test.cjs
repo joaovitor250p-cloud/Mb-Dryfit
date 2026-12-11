@@ -17,7 +17,7 @@ function paymentHarness(confirm=true){
   }).outputText;
   const writes=[],prepared=[],messages=[],busyStates=[];
   let confirmations=0,commits=0;
-  const context={exports:{},canEdit:true,busy:false,db:{},user:{uid:'editor'},fridayDate:'2026-11-13',
+  const context={exports:{},paymentAvailable:()=>true,canEdit:true,busy:false,db:{},user:{uid:'editor'},fridayDate:'2026-11-13',
     done:o=>o.status==='ENTREGUE',paid:o=>o.paymentDone==='OK',num:Number,
     toBR:()=> '13/11/2026',toISO:()=> '2026-11-13',brl:String,
     window:{confirm:()=>{confirmations++;return confirm}},

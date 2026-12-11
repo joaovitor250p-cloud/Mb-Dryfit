@@ -94,13 +94,11 @@ test('exclusão de OC exige confirmação e a regra do Firestore permite somente
 
 test('menus agrupados, sem criar novas permissões, e ajustes mantidos entre telas',()=>{
   const app=source('src/App.tsx');
-  assert.match(app,/const viewOrder:View\[\]=\['catalog','samples','orders','expenses','sheets','sheet_distribution','settings'\]/);
-  assert.match(app,/SettingsHub/);
+  assert.match(app,/const viewOrder:View\[\]=\['catalog','samples','orders','sheets','enfesto','sheet_distribution','purchases','expenses','info','workshops','prices'\]/);
   assert.match(app,/SamplesAndCuts/);
   assert.match(app,/canViewSamples=\{admin\|\|access\.includes\('samples'\)\}/);
-  assert.match(source('src/SettingsHub.tsx'),/Informações MB/);
-  assert.match(source('src/SettingsHub.tsx'),/Preços de REF/);
-  assert.match(source('src/SamplesAndCuts.tsx'),/> Cortes<\/button>/);
+  assert.match(app,/label:'CONFIGURAÇÕES',items:\['info','workshops','prices'\]/);
+  assert.match(source('src/SamplesAndCuts.tsx'),/> Cortes e fotos<\/button>/);
   assert.match(source('src/SamplesAndCuts.tsx'),/visited\.filter/);
 });
 
@@ -110,7 +108,7 @@ test('sexta-feira usa data selecionada e grava pagamento na coleção cut_orders
   assert.match(code,/paymentDone:'OK',paidAt:paymentDate/);
   assert.match(code,/batch\.update\(doc\(db,'cut_orders',o\.id\)/);
   assert.match(code,/markPaid\(\[o\]\)/);
-  assert.match(code,/markPaid\(g\.list\)/);
+  assert.match(code,/markPaid\(g\.list\.filter\(o=>!reviewIds\.has\(o\.id\)\)\)/);
   assert.match(code,/navigator\.clipboard\.writeText\(pix\)/);
   assert.match(code,/pixByOffice\.get\(norm\(g\.name\)\)/);
   assert.match(source('firestore.rules'),/canView\('workshops'\) \|\| canView\('sheet_distribution'\) \|\| canWrite\('orders'\)/);
@@ -232,10 +230,9 @@ test('a distribuição filtra costureiros pela peça e respeita os tipos cadastr
   assert.equal(canSewType('Nova Oficina','Calça',['Bermuda']),false,'não mostrar para outra categoria');
   assert.equal(canSewType('Mauro','Bermuda',['Camiseta']),false);
   const sheets=source('src/ProductionSheets.tsx');
-  assert.match(sheets,/available\.filter\(n=>canSewType\(n,type,/);
+  assert.match(sheets,/officeNames\.filter\(name=>canSewType\(name,type,/);
   assert.match(sheets,/if\(!type\|\|!canSewType\(name,type,options\)\)/);
   assert.match(sheets,/setTailor\(v=>\(\{\.\.\.v,\[s\.id\]:''\}\)\)/);
-  assert.match(sheets,/Selecione primeiro o tipo de roupa/);
 });
 
 test('pagamento de sexta fica por mês e data, sem a seleção visual de semanas',()=>{

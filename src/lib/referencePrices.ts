@@ -132,7 +132,7 @@ export const priceWithMauroMinimum=(tailor:string,regularPrice:string,explicitSp
   return regularPrice;
 };
 
-export const eligibleTypes=(name:string)=>['MAURO','DARIO MEDINA','JONY','RODRIGO'].includes(workshopKey(name))?(workshopKey(name)==='RODRIGO'?TYPES:TYPES.slice(0,3)):['Bermuda','Calça'];
+export const eligibleTypes=(name:string)=>['MAURO','DARIO MEDINA','JHONY','RODRIGO'].includes(workshopKey(name))?(workshopKey(name)==='RODRIGO'?TYPES:TYPES.slice(0,3)):['Bermuda','Calça'];
 export const TAILORS=['Mauro','Dario Medina','Jony','Rodrigo','Dona Francisca','Ramiro','Vitor','Theodoro','Virgílio'];
 
 

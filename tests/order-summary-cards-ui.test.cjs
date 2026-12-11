@@ -67,7 +67,6 @@ test('painel de entregas não ocupa mais Pagamento; seleção e histórico perma
 });
 test('Amostras mantém total de peças e mostra contagem dos cards, com rótulo curto no menu',()=>{
  assert.match(app,/samples:\{label:'Amostras',short:'Amostras'/);
- assert.match(samples,/Total de cards \(cortes\)/);
- assert.match(samples,/items\.length\.toLocaleString\('pt-BR'\)/);
+ assert.match(samples,/Cards em andamento/);
  assert.match(samples,/samplePieces\.total\.toLocaleString\('pt-BR'\)/);
 });

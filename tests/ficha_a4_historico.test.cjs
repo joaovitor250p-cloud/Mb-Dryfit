@@ -15,7 +15,7 @@ test('fichas enviadas visíveis na criação e na distribuição com opção de 
   assert.match(s,/Filtrar fichas por oficina/);
   assert.match(s,/Pesquisar ficha por OC, REF ou modelo/);
   assert.match(s,/submitted\.filter|submitted=sheets\.filter/);
-  assert.match(s,/Baixar PDF \/ Imprimir/);
+  assert.match(s,/Baixar ficha PDF/);
   assert.match(s,/historical\.slice\(0,historyLimit\)/);
 });
 test('layout da ficha: detalhes à direita, sem data de retirada, com volumes no rodapé',()=>{
@@ -24,9 +24,9 @@ test('layout da ficha: detalhes à direita, sem data de retirada, com volumes no
   assert.match(sheet,/\['CORES','P','M','G','GG','XG','DETALHES'\]/);
   const editor=read('src/ProductionSheets.tsx');
   assert.match(editor,/\['CORES','P','M','G','GG','XG','DETALHES'\]/);
-  assert.match(sheet,/VOL\.:/);
+  assert.match(sheet,/<strong>VOL<\/strong><span>\{sheet\.volumes/);
   assert.doesNotMatch(sheet,/Data retirada:/);
-  assert.match(editor,/VOL\. — Quantidade de volumes:/);
+  assert.match(editor,/<strong>VOL<\/strong><input type="number"/);
   assert.match(editor,/Tipo de roupa \(escolha ou escreva\):/);
   assert.doesNotMatch(editor,/Data retirada:/);
 });

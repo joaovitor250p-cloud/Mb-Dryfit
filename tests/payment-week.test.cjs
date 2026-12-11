@@ -12,7 +12,7 @@ function clockHarness(date){
   const effects=[],dates=[],listeners={};
   const context={Date:class extends Date{constructor(...args){super(...(args.length?args:[now+'T12:00:00']))}},
     pageActive:true,useRef:current=>({current}),useEffect:fn=>effects.push(fn),
-    setFridayDate:d=>dates.push(d),setPaymentSearch:()=>{},setPaymentPrepare:()=>{},setNotice:()=>{},
+    setFridayDate:d=>dates.push(d),setPaymentSearch:()=>{},setPaymentPickerOpen:()=>{},setPaymentPrepare:()=>{},setNotice:()=>{},
     document:{addEventListener:(name,fn)=>listeners[name]=fn,removeEventListener:()=>{}},
     window:{addEventListener:(name,fn)=>listeners[name]=fn,removeEventListener:()=>{},setInterval:fn=>listeners.timer=fn,clearInterval:()=>{}}};
   vm.createContext(context);
@@ -39,12 +39,12 @@ test('semana muda na virada do ano e abertura ignora sexta antiga em cache',()=>
 });
 test('pagas somem da relação, seleção e busca; pendências antigas continuam elegíveis',()=>{
   const rows=[
-    {id:'paid',paymentDone:'OK',status:'ENTREGUE',total:'50',paidAt:'06/11/2026',deliveredAt:'05/11/2026',oc:'100'},
-    {id:'pending',paymentDone:'',status:'ENTREGUE',total:'75',paidAt:'',deliveredAt:'05/11/2026',oc:'101'}
+    {id:'paid',paymentDone:'OK',status:'ENTREGUE',total:'50',qty:'10',defects:'',paidAt:'06/11/2026',deliveredAt:'05/11/2026',oc:'100'},
+    {id:'pending',paymentDone:'',status:'ENTREGUE',total:'75',qty:'15',defects:'',paidAt:'',deliveredAt:'05/11/2026',oc:'101'}
   ];
   const context={rows,fridayDate:'2026-11-13',paymentQueue:{'2026-11-13':['paid','pending']},paymentSearch:'10',
     paid:o=>o.paymentDone==='OK',done:o=>o.status==='ENTREGUE',num:Number,norm:String,
-    toISO:s=>s?s.split('/').reverse().join('-'):'',useMemo:fn=>fn()};
+    toISO:s=>s?s.split('/').reverse().join('-'):'',paymentAvailable:()=>true,useMemo:fn=>fn()};
   const start=source.indexOf('const manualPaymentIds=');
   const end=source.indexOf('const groups=',start);
   vm.createContext(context);
