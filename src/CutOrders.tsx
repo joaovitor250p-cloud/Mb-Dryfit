@@ -9,6 +9,7 @@ import { MODEL_TYPE_OPTIONS, matchesModelSearch, matchesModelType, type ModelTyp
 import { PageActiveContext, readPageMemory, usePageMemory } from './lib/pageMemory';
 import {isProtectedProductionOc} from './lib/sheetOcSequence';
 import { safeProviderMessage } from './lib/safeMessage';
+import { describeChanges, logActivity } from './lib/activityLog';
 import { currentAccountingMonth as monthNow, accountingMonthLabel as monthLabel, paymentMonth as monthOfPaidDate } from './lib/monthlyAccounting';
 import { parseFinanceNumber as num } from './lib/financeNumbers';
 import { workshopKey, canonicalWorkshopName } from './lib/workshopNames';
@@ -514,6 +515,18 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
       return next;
     });
   };
+  // Histórico de alterações: quem criou/editou/entregou a OC e o que mudou.
+  const logOrderSave=(row:Order,previous?:Order|null)=>{
+    const label='OC '+row.oc;
+    if(!previous){
+      void logActivity(db,user,{action:'oc_criada',label,summary:`Criou a ${label} (REF ${row.ref||'—'}, ${row.model}, costureiro ${row.office||'sem costureiro'}, ${row.qty||'?'} peças).`,after:{oc:row.oc,ref:row.ref,modelo:row.model,costureiro:row.office,quantidade:row.qty}});
+      return;
+    }
+    const when=(value:string)=>value===NO_PAYMENT?'sem pagamento':value?toBR(value):'esta semana';
+    const diff=describeChanges({...previous,paymentEligibleFrom:when(previous.paymentEligibleFrom||'')} as unknown as Record<string,unknown>,{...row,paymentEligibleFrom:when(row.paymentEligibleFrom||'')} as unknown as Record<string,unknown>,{...names,paymentEligibleFrom:'Quando entra nos pagamentos'} as Record<string,string>);
+    const delivered=done(row)&&!done(previous);
+    void logActivity(db,user,{action:delivered?'oc_entregue':'oc_editada',label,summary:(delivered?`Marcou a ${label} como ENTREGUE${row.paymentEligibleFrom===NO_PAYMENT?' (sem pagamento)':''}. `:`Editou a ${label}. `)+(diff.text?diff.text+'.':'Nenhum campo mudou.'),before:diff.before,after:diff.after});
+  };
   const save=async(override?:Order)=>{const activeDraft=override||draft;let activeEditing=override||editing;if(!activeDraft||!canEdit||busy)return;const row=recalc({...activeDraft,office:canonicalWorkshopName(activeDraft.office)});
     if(activeEditing&&activeEditing.office.trim()&&workshopKey(row.office)!==workshopKey(activeEditing.office)){
       if(!canReassignTailor)return notify('Somente o dono ou alguém autorizado pode alterar o costureiro de uma OC.',true);
@@ -626,6 +639,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         else await setDoc(doc(db,'cut_orders',id),{...content,createdAt:serverTimestamp(),createdBy:user.uid});
         notify(`OC ${row.oc} salva com sucesso${done(row)?row.paymentEligibleFrom===NO_PAYMENT?' — entregue sem pagamento':row.paymentEligibleFrom?' — pagamento agendado para '+toBR(row.paymentEligibleFrom):' — pendente de pagamento':''}.`);
       }
+      logOrderSave(row,activeEditing);
       setDraft(null);
     } catch(e) {
       const code=String((e as {code?:string})?.code||'');
@@ -641,6 +655,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
             if(activeEditing)transaction.update(ref,content);
             else transaction.set(ref,{...content,createdAt:serverTimestamp(),createdBy:user.uid});
           });
+          logOrderSave(row,activeEditing);
           setDraft(null);
           notify(`OC ${row.oc} salva como ENTREGUE${row.paymentEligibleFrom===NO_PAYMENT?' sem pagamento':row.paymentEligibleFrom?' e agendada a partir de '+toBR(row.paymentEligibleFrom):' e disponível em Pagamentos'}. O Firebase recusou a sincronização com Amostras; a amostra não foi atualizada.`);
         }catch(fallbackError){
@@ -726,6 +741,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
       await deleteDoc(doc(db,'cut_orders',target.id));
       if(editing?.id===target.id){setEditing(null);setDraft(null);}
       setDeleteTarget(null);
+      void logActivity(db,user,{action:'oc_excluida',label:'OC '+target.oc,summary:`Excluiu a OC ${target.oc} (${target.model}, ${target.office||'sem costureiro'}, ${target.qty||'?'} peças).`,before:{oc:target.oc,ref:target.ref,modelo:target.model,costureiro:target.office,quantidade:target.qty}});
       notify(`OC ${target.oc} excluída com sucesso.`);
     }catch(e){notify(`Não foi possível excluir a OC ${target.oc}: ${errorText(e)}`,true);}
     finally{setBusy(false);}
@@ -741,7 +757,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
        preparePayment(invalid);
       return notify(`Confira quantidade e valor da OC ${invalid.oc} antes de pagar.`,true);
     }if(!toISO(toBR(fridayDate)))return notify('Selecione uma sexta-feira válida antes de pagar.',true);const sum=items.reduce((a,x)=>a+num(x.total),0);const paymentDate=toBR(fridayDate);if(!window.confirm(`Confirmar pagamento de ${items.length} OC(s) no valor total de ${brl(sum)}? A data ${paymentDate} será registrada em Ordem de Corte e as OCs ficarão com status PAGO.`))return;setBusy(true);
-    try{for(let i=0;i<items.length;i+=150){const batch=writeBatch(db);items.slice(i,i+150).forEach(o=>batch.update(doc(db,'cut_orders',o.id),{paymentDone:'OK',paidAt:paymentDate,updatedBy:user.uid,updatedAt:serverTimestamp()}));await batch.commit()}notify(`${items.length} OC(s) pagas em ${paymentDate}. Pagamento e data atualizados em Ordem de Corte. OCs pagas removidas da lista da semana e mantidas no histórico.`)}catch(e){notify(errorText(e),true)}finally{setBusy(false)}
+    try{for(let i=0;i<items.length;i+=150){const batch=writeBatch(db);items.slice(i,i+150).forEach(o=>batch.update(doc(db,'cut_orders',o.id),{paymentDone:'OK',paidAt:paymentDate,updatedBy:user.uid,updatedAt:serverTimestamp()}));await batch.commit()}void logActivity(db,user,{action:'oc_paga',label:items.length===1?'OC '+items[0].oc:items.length+' OCs',summary:`Marcou como PAGO em ${paymentDate}: ${items.map(o=>`OC ${o.oc} (${o.office||'sem costureiro'}, ${money(o.total)})`).join('; ')}.`,after:{pagoEm:paymentDate,ocs:items.map(o=>o.oc)}});notify(`${items.length} OC(s) pagas em ${paymentDate}. Pagamento e data atualizados em Ordem de Corte. OCs pagas removidas da lista da semana e mantidas no histórico.`)}catch(e){notify(errorText(e),true)}finally{setBusy(false)}
   };
   const downloadCsv=(list:Order[],prefix:string)=>{const header=[...fields];download([header.map(k=>csvEsc(names[k])).join(';'),...list.map(o=>header.map(k=>csvEsc(o[k])).join(';'))].join('\r\n'),`${prefix}_${today()}.csv`)};
   const downloadJson=()=>download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),rows},null,2),`BACKUP_ORDEM_DE_CORTE_${today()}.json`,'application/json;charset=utf-8');

@@ -6,6 +6,7 @@ import { CheckCircle2, ChevronDown, ImagePlus, Inbox, RotateCcw, Send, Trash2, X
 import PhotoLightbox from './PhotoLightbox';
 import { optimizePhoto } from './lib/photos';
 import { PageActiveContext } from './lib/pageMemory';
+import { logActivity } from './lib/activityLog';
 
 const COLLECTION = 'sample_requests';
 const IMAGE_LIMIT = 190000;
@@ -101,6 +102,7 @@ export function AddSampleDialog({ db, user, sample, onClose }: { db: Firestore; 
       const model = sample.imageData?.startsWith('data:image/') ? sample.imageData : '';
       const photo = art && model ? await sideBySide(art, model) : art || model;
       await create(db, user, `OC ${sample.oc} · ${sample.name}`.slice(0, 120), description, photo);
+      void logActivity(db, user, { action: 'pedido_amostra_criado', label: `OC ${sample.oc} · ${sample.name}`, summary: `Adicionou em A fazer a amostra da OC ${sample.oc} (${sample.name}, REF ${sample.reference || 'sem código'})${note.trim() ? ` com a observação: ${note.trim()}` : ''}${art ? '. Com imagem anexada' : ''}.`, after: { oc: sample.oc, ref: sample.reference, observacao: note.trim(), comImagem: !!art } });
       onClose();
     } catch (reason: any) { setMessage(reason?.code ? failure(reason) : reason?.message || failure(reason)); setBusy(false); }
   };
@@ -148,6 +150,7 @@ export function MadeSampleCard({ db, user, sample, canReopen, onOpen }: { db: Fi
     setBusy(true); setMessage('');
     try {
       await updateDoc(doc(db, COLLECTION, sample.id), { status: 'pending', completedAt: null, completedBy: null, updatedAt: serverTimestamp(), updatedBy: user.uid });
+      void logActivity(db, user, { action: 'pedido_amostra_voltou', label: `OC ${sample.oc} · ${sample.name}`, summary: `Voltou para A fazer o pedido da OC ${sample.oc} (${sample.name}), a partir de Cortes > Prontos.`, before: { situacao: 'Pronto' }, after: { situacao: 'A fazer' } });
     } catch (reason) { setMessage(failure(reason)); setBusy(false); }
   };
   return <article className="production-card made-sample-card">
@@ -189,12 +192,15 @@ export function SampleRequestQueue({ db, user, items, loading, error, canEdit, i
     try { await action(); } catch (reason) { setMessage(failure(reason)); }
     finally { setBusy(''); }
   };
-  const mark = (item: SampleRequest, status: SampleRequest['status']) => run(item.id, () => updateDoc(doc(db, COLLECTION, item.id), {
-    status, completedAt: status === 'done' ? serverTimestamp() : null, completedBy: status === 'done' ? user.uid : null,
-    updatedAt: serverTimestamp(), updatedBy: user.uid,
-  }));
+  const mark = (item: SampleRequest, status: SampleRequest['status']) => run(item.id, async () => {
+    await updateDoc(doc(db, COLLECTION, item.id), {
+      status, completedAt: status === 'done' ? serverTimestamp() : null, completedBy: status === 'done' ? user.uid : null,
+      updatedAt: serverTimestamp(), updatedBy: user.uid,
+    });
+    void logActivity(db, user, { action: status === 'done' ? 'pedido_amostra_pronto' : 'pedido_amostra_voltou', label: item.title, summary: status === 'done' ? `Marcou como PRONTO o pedido: ${item.title}.` : `Voltou para A fazer o pedido: ${item.title}.`, before: { situacao: status === 'done' ? 'A fazer' : 'Pronto' }, after: { situacao: status === 'done' ? 'Pronto' : 'A fazer' } });
+  });
   const remove = (item: SampleRequest) => {
-    if (window.confirm(`Excluir o pedido "${item.title}"? Não dá para desfazer.`)) void run(item.id, () => deleteDoc(doc(db, COLLECTION, item.id)));
+    if (window.confirm(`Excluir o pedido "${item.title}"? Não dá para desfazer.`)) void run(item.id, async () => { await deleteDoc(doc(db, COLLECTION, item.id)); void logActivity(db, user, { action: 'pedido_amostra_excluido', label: item.title, summary: `Excluiu o pedido: ${item.title}.`, before: { situacao: item.status === 'done' ? 'Pronto' : 'A fazer' } }); });
   };
 
   const card = (item: SampleRequest) => {
