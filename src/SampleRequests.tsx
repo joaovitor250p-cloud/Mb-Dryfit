@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, deleteDoc, type Firestore } from 'firebase/firestore';
 import { CheckCircle2, ChevronDown, ImagePlus, Inbox, RotateCcw, Send, Trash2, X } from 'lucide-react';
@@ -34,6 +35,48 @@ export function useSampleRequests(db: Firestore, enabled: boolean) {
   return { items, loading, error };
 }
 
+const create = (db: Firestore, user: User, title: string, description: string, imageData: string) => setDoc(doc(collection(db, COLLECTION)), {
+  title, description, imageData, status: 'pending',
+  createdAt: serverTimestamp(), createdBy: user.uid,
+  updatedAt: serverTimestamp(), updatedBy: user.uid,
+  completedAt: null, completedBy: null,
+});
+
+export type PickedSample = { oc: string; name: string; reference: string; imageData: string };
+const OC_PREFIX = /^OC (\S+) · /;
+/** OCs que já têm pedido esperando, para não adicionar duas vezes. */
+export const requestedOcs = (items: SampleRequest[]) => items.filter(item => item.status === 'pending').map(item => item.title.match(OC_PREFIX)?.[1] || '').filter(Boolean);
+
+export function AddSampleDialog({ db, user, sample, onClose }: { db: Firestore; user: User; sample: PickedSample; onClose: () => void }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const add = async () => {
+    setBusy(true); setMessage('');
+    try {
+      const description = [`REF ${sample.reference || 'sem código'}`, note.trim()].filter(Boolean).join('\n');
+      const photo = sample.imageData?.startsWith('data:image/') ? sample.imageData : '';
+      await create(db, user, `OC ${sample.oc} · ${sample.name}`.slice(0, 120), description, photo);
+      onClose();
+    } catch (reason) { setMessage(failure(reason)); setBusy(false); }
+  };
+  return createPortal(<div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="modal request-dialog" role="dialog" aria-modal="true" aria-labelledby="add-sample-title">
+      <h2 id="add-sample-title">Adicionar para fazer</h2>
+      <p><strong>{sample.name}</strong> · OC {sample.oc} · REF {sample.reference || 'sem código'}</p>
+      {sample.imageData && <img src={sample.imageData} alt={`Foto de ${sample.name}`} />}
+      <label>Observação <small>opcional</small>
+        <textarea rows={3} maxLength={1800} value={note} onChange={event => setNote(event.target.value)} placeholder="Cor, tamanho, o que mudar..." />
+      </label>
+      {message && <div className="production-alert" role="alert">{message}</div>}
+      <div className="request-actions">
+        <button type="button" className="primary-button request-ready" disabled={busy} onClick={() => void add()}><Send size={17} /> {busy ? 'Aguarde...' : 'Adicionar'}</button>
+        <button type="button" className="outline-button" onClick={onClose}>Cancelar</button>
+      </div>
+    </section>
+  </div>, document.body);
+}
+
 type SendProps = { db: Firestore; user: User; onSent: () => void };
 
 export function SendSampleRequest({ db, user, onSent }: SendProps) {
@@ -55,13 +98,7 @@ export function SendSampleRequest({ db, user, onSent }: SendProps) {
     if (!description.trim() && !imageData) { setMessage('Escreva o modelo ou anexe uma imagem.'); return; }
     setBusy(true); setMessage('');
     try {
-      await setDoc(doc(collection(db, COLLECTION)), {
-        title: title.trim() || description.trim().split('\n')[0].slice(0, 60) || 'Modelo por imagem',
-        description: description.trim(), imageData, status: 'pending',
-        createdAt: serverTimestamp(), createdBy: user.uid,
-        updatedAt: serverTimestamp(), updatedBy: user.uid,
-        completedAt: null, completedBy: null,
-      });
+      await create(db, user, title.trim() || description.trim().split('\n')[0].slice(0, 60) || 'Modelo por imagem', description.trim(), imageData);
       setTitle(''); setDescription(''); setImageData(''); onSent();
     } catch (reason) { setMessage(failure(reason)); }
     finally { setBusy(false); }
@@ -136,10 +173,10 @@ export function SampleRequestQueue({ db, user, items, loading, error, canEdit, i
   };
 
   return <section className="request-page">
-    <header className="request-head"><h1>Amostras a fazer</h1><p>Toque em um pedido para abrir. Os mais antigos aparecem primeiro.</p></header>
+    <header className="request-head"><h1>A fazer</h1><p>Toque em um pedido para abrir. Os mais antigos aparecem primeiro.</p></header>
     {(error || message) && <div className="production-alert" role="alert">{error || message}</div>}
     {loading ? <div className="empty-state">Carregando...</div>
-      : !error && !pending.length ? <div className="request-empty"><Inbox size={30} /><strong>Nenhuma amostra para fazer</strong><span>Os pedidos enviados aparecem aqui.</span></div>
+      : !error && !pending.length ? <div className="request-empty"><Inbox size={30} /><strong>Nenhuma amostra para fazer</strong><span>Escolha um modelo abaixo ou use Enviar modelo.</span></div>
       : <div className="request-list">{pending.map(card)}</div>}
     {done.length > 0 && <div className="request-history">
       <button type="button" className="outline-button" aria-expanded={showDone} onClick={() => setShowDone(value => !value)}><CheckCircle2 size={16} /> {showDone ? 'Esconder prontas' : `Ver prontas (${done.length})`}</button>

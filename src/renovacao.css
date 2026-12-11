@@ -242,43 +242,79 @@
   .request-history > button { align-self: center; }
 }
 
-/* ===================== Identidade MB: grafite e laranja =====================
-   Menu, topo e telas renovadas. Enfesto, Distribuir fichas e Gastos ficam de fora. */
 @media screen {
   .request-photo img { max-height: 300px; }
-
-  html body .app-shell aside.sidebar { background: linear-gradient(180deg, #1b1d22 0%, #101114 100%); box-shadow: inset -3px 0 0 #c8430f; }
-  html body .app-shell aside.sidebar .sidebar-brand strong::after {
-    content: 'GESTÃO DE PRODUÇÃO'; display: block; margin-top: 2px; font-size: 9.5px; font-weight: 700; letter-spacing: .14em; color: #ff9a5c;
-  }
-  html body .app-shell aside.sidebar .nav-label { color: #8d9099; }
-  html body .app-shell aside.sidebar .nav-item { color: #e4e5e9; border-radius: 10px; }
-  html body .app-shell aside.sidebar .nav-item svg { color: #ff9a5c !important; border-radius: 8px; }
-  html body .app-shell aside.sidebar .nav-item.active,
-  html.dark body .app-shell aside.sidebar .nav-item.active {
-    background: linear-gradient(100deg, #d9531a, #b5340c) !important; box-shadow: 0 8px 18px rgba(181, 52, 12, .35);
-  }
-  html body .app-shell aside.sidebar .nav-item.active svg { color: #fff !important; }
-  html body .app-shell aside.sidebar .nav-item:focus-visible { outline-color: #ff9a5c; }
-  html body .app-shell aside.sidebar .user-meta span { color: #9a9da6; }
-
-  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page) > .page-heading::before,
-  html body .app-shell .order-page > .order-heading::before,
-  html body .app-shell .purchases-page > .purchase-heading::before,
-  html body .app-shell .sheets-page:has(.creator-stage-tiles) > .sheet-page-heading::before { background: linear-gradient(180deg, #ee6a24, #b5340c); }
-
-  /* Cor de destaque das telas renovadas */
-  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page, .order-page, .purchases-page, .request-page, .combined-work-tabs, .sheets-page:has(.creator-stage-tiles)) { --mb-purple: #c8430f; }
-  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page, .order-page, .purchases-page, .request-page, .sheets-page:has(.creator-stage-tiles)) .primary-button:not(.request-ready) {
-    background: #c8430f; border-color: #c8430f; color: #fff; box-shadow: 0 6px 14px rgba(200, 67, 15, .24);
-  }
-  html body .app-shell .photos-page .model-card-actions .outline-button:nth-child(3) { background: #1f232b; border-color: #1f232b; }
-  html body .app-shell .photos-page .model-photo-ref,
-  html body .app-shell .creator-stage-list .creator-sheet-details b { color: #c8430f; }
-  html body .app-shell .creator-stage-list .creator-sheet-card { border-left-color: #c8430f; }
-  html body .app-shell .order-summary-filters .order-stat-button:first-child { --stat: #2b303a; }
-  html.dark body .app-shell .order-summary-filters .order-stat-button:first-child { --stat: #9aa3b5; }
-  html body .app-shell :is(.combined-work-tabs, .order-tabs) button.active { color: #c8430f; border-bottom-color: #c8430f; background: color-mix(in srgb, #c8430f 9%, transparent); }
   html body .app-shell .combined-work-tabs button { min-height: 44px; }
-  html body .app-shell .combined-work-tabs button.active svg, html body .app-shell .order-tabs button.active svg { color: #c8430f; }
+}
+
+/* ===================== A fazer + modelos em uma aba só ===================== */
+@media screen {
+  .combined-work-content > .request-page { max-width: 900px; padding-bottom: 4px; }
+  .combined-work-content > .request-page .request-empty { padding: 16px; }
+  html body .app-shell .sample-request-button { width: 100%; justify-content: center; min-height: 40px; background: var(--mb-purple, #6858e8); border-color: var(--mb-purple, #6858e8); color: #fff; }
+  .sample-requested { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border-radius: 12px; background: color-mix(in srgb, #0c8f63 12%, transparent); color: #0c8f63; font-size: 13px; font-weight: 700; }
+  .request-dialog { max-width: 440px; width: 100%; max-height: 92dvh; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .request-dialog :is(h2, p) { margin: 0; }
+  .request-dialog > img { max-height: 280px; max-width: 100%; object-fit: contain; border-radius: 12px; }
+  .request-dialog label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
+  .request-dialog small { font-weight: 400; color: var(--muted); }
+  .request-dialog textarea { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--text); font: inherit; }
+  .request-dialog .request-ready { min-height: 46px; justify-content: center; flex: 1; background: #0c8f63; border-color: #0c8f63; color: #fff; }
+}
+
+/* ===================== Menu lateral claro ===================== */
+@media screen {
+  html body .app-shell aside.sidebar { background: var(--panel); color: var(--text); border-right: 1px solid var(--line); box-shadow: none; }
+  html body .app-shell aside.sidebar .sidebar-brand { border-bottom-color: var(--line); }
+  html body .app-shell aside.sidebar .sidebar-brand .sidebar-logo { border: 1px solid var(--line); }
+  html body .app-shell aside.sidebar .sidebar-brand strong,
+  html body .app-shell aside.sidebar .sidebar-close,
+  html body .app-shell aside.sidebar .user-meta strong,
+  html body .app-shell aside.sidebar .user-mini button { color: var(--text); }
+  html body .app-shell aside.sidebar .sidebar-links { scrollbar-color: var(--line) transparent; }
+  html body .app-shell aside.sidebar .nav-label,
+  html body .app-shell aside.sidebar .sidebar-sync,
+  html body .app-shell aside.sidebar .user-meta span { color: var(--muted); }
+  html body .app-shell aside.sidebar .nav-item { color: var(--text); font-size: 12.5px; letter-spacing: .01em; }
+  html body .app-shell aside.sidebar .nav-item svg { background: color-mix(in srgb, #6858e8 11%, var(--panel)); color: #6858e8 !important; }
+  html.dark body .app-shell aside.sidebar .nav-item svg { color: #b9b2ff !important; }
+  html body .app-shell aside.sidebar .nav-item:hover { background: color-mix(in srgb, #6858e8 9%, var(--panel)); color: var(--text); }
+  html body .app-shell aside.sidebar .nav-item.active svg,
+  html.dark body .app-shell aside.sidebar .nav-item.active svg { background: rgba(255,255,255,.2); color: #fff !important; }
+  html body .app-shell aside.sidebar .sidebar-bottom { border-top-color: var(--line); }
+  html body .app-shell aside.sidebar .user-mini { background: var(--panel2); }
+}
+
+/* ===================== Planilha de OCs: uma ordem por faixa ===================== */
+@media screen and (min-width: 701px) {
+  html body .app-shell .order-scroll { background: var(--panel2); border-radius: 16px; padding: 0 10px; }
+  html body .app-shell .order-scroll .order-table { border-collapse: separate; border-spacing: 0 8px; }
+  html body .app-shell .order-scroll .order-table th { background: var(--panel2); border: 0; color: var(--muted); }
+  html body .app-shell .order-scroll .order-table tbody tr td,
+  html body .app-shell .order-scroll .order-table tbody tr:nth-child(n) td {
+    background: var(--panel); border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-top: 11px; padding-bottom: 11px;
+  }
+  html body .app-shell .order-scroll .order-table tbody tr td:first-child {
+    border-left: 6px solid #9aa3b5; border-radius: 12px 0 0 12px; font-size: 15px; font-weight: 800;
+  }
+  html body .app-shell .order-scroll .order-table tbody tr td:last-child { border-right: 1px solid var(--line); border-radius: 0 12px 12px 0; }
+  html body .app-shell .order-scroll .order-table tbody tr:has(.order-progress) td:first-child { border-left-color: #e8a01a; }
+  html body .app-shell .order-scroll .order-table tbody tr:has(.order-done) td:first-child { border-left-color: #0c8f63; }
+  html body .app-shell .order-scroll .order-table tbody tr:has(.order-overdue) td:first-child { border-left-color: #d03b3b; }
+  html body .app-shell .order-scroll .order-table tbody tr:hover td { background: color-mix(in srgb, #6858e8 7%, var(--panel)); }
+}
+
+/* ===================== Letras maiúsculas (só na tela; os dados não mudam) ===================== */
+@media screen {
+  body, body :is(button, select, option, th, td, label, summary, h1, h2, h3, h4, p, span, small, strong, b, dt, dd, a, li) { text-transform: uppercase; }
+  body ::placeholder { text-transform: uppercase; }
+  /* Chave PIX, e-mail e o que se digita ficam exatamente como são. */
+  body :is(input, textarea),
+  body .order-friday-pix small,
+  body .office-pix-text,
+  body .info-grid span,
+  body .account-identity strong,
+  body .auth-card strong,
+  body .user-mini .user-meta strong { text-transform: none; }
+  body .office-pix-text b { text-transform: uppercase; }
 }

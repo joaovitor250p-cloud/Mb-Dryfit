@@ -27,7 +27,7 @@ type Production = {
   imageData: string; status: Stage; createdAt?: unknown; createdBy?: string|null; updatedAt?: unknown; completedAt?: unknown; completedBy?: string|null;
 };
 type View = 'samples' | 'cuts';
-type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; hideTailor:boolean; models: Model[] };
+type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; hideTailor:boolean; models: Model[]; onRequest?:(sample:{oc:string;name:string;reference:string;imageData:string})=>void; requested?:string[] };
 function ReferenceSuggestions({reference,models,onOpen}:{reference:string;models:Model[];onOpen:(model:Model)=>void}) {
   const refs=normalizeReference(reference).split(' / ').filter(Boolean);
   const matches=suggestionModels(reference,models);
@@ -162,7 +162,7 @@ function SamplePhotoStack({
   </div>;
 }
 
-export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canReadOrders, hideTailor, models }: Props) {
+export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canReadOrders, hideTailor, models, onRequest, requested }: Props) {
   const pageActive=useContext(PageActiveContext);
   const [items, setItems] = useState<Production[]>([]);
   const [loading, setLoading] = useState(true);
@@ -826,7 +826,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
   };
 
   return <div className="page-wrap production-page">
-    <div className="page-heading"><div><span className="eyebrow">PRODUÇÃO COMPARTILHADA</span><h1>{view === 'samples' ? 'Amostras' : 'Cortes'}</h1><p>{view === 'samples' ? 'Consulte fotos e informações das amostras. Para adicionar ou editar fotos, utilize a aba Cortes.' : 'Gerencie os dados, fotos e exclusões das OCs; acompanhe o andamento e marque os cortes como prontos.'}</p></div>
+    <div className="page-heading"><div><span className="eyebrow">PRODUÇÃO COMPARTILHADA</span><h1>{view === 'samples' ? 'Amostras' : 'Cortes'}</h1><p>{view === 'samples' ? 'Toque em “Adicionar para fazer” no modelo desejado. Para adicionar ou editar fotos, utilize a aba Cortes.' : 'Gerencie os dados, fotos e exclusões das OCs; acompanhe o andamento e marque os cortes como prontos.'}</p></div>
       <div className="heading-actions">
         {view==='cuts'&&<>
           {canEdit&&canReadOrders&&<button type="button" className="outline-button" disabled={busy||syncing||loading} onClick={()=>void synchronizeSamples()} title="Completar REF, costureiro, quantidade e nome usando a OC correspondente, sem alterar fotos ou dados preenchidos"><RefreshCw size={16}/>{syncing?'Sincronizando...':'Completar dados pelas OCs'}</button>}
@@ -880,6 +880,9 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
             {view === 'cuts' && visibleSampleStage(p) === 'done' && <div><dt>Pronto em</dt><dd>{humanDate(p.completedAt)}</dd></div>}
           </dl>
 
+          {view==='samples'&&onRequest&&(requested?.includes(p.oc)
+            ? <span className="sample-requested"><Check size={15}/> Já está em A fazer</span>
+            : <button type="button" className="primary-button sample-request-button" onClick={e=>{e.stopPropagation();onRequest(p)}}>Adicionar para fazer</button>)}
           {view==='samples'&&<button type="button" className="outline-button sample-suggestions-button" onClick={()=>setSuggestion(p)}>Ver sugestão de reposição</button>}
 
           {canEdit&&view==='cuts'&&<div className="production-actions">
