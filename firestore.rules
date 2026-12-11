@@ -804,6 +804,39 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Pedidos de modelo para virar amostra (texto e/ou imagem).
+    function validSampleRequest() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['title','description','imageData','status','createdAt','createdBy','updatedAt','updatedBy','completedAt','completedBy'])
+        && d.keys().hasAll(['title','description','imageData','status','createdAt','createdBy','updatedAt','updatedBy'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.description is string && d.description.size() <= 2000
+        && d.imageData is string && d.imageData.size() <= 200000
+        && (d.imageData == '' || d.imageData.matches('data:image/webp;base64,.*') || d.imageData.matches('data:image/jpeg;base64,.*'))
+        && (d.description.size() > 0 || d.imageData.size() > 0)
+        && d.status in ['pending', 'done']
+        && d.updatedBy == request.auth.uid
+        && d.updatedAt == request.time;
+    }
+
+    match /sample_requests/{requestId} {
+      allow get, list: if canView('samples');
+
+      allow create: if canWrite('samples')
+        && validSampleRequest()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      // Marcar como pronto (ou voltar): o pedido em si não muda.
+      allow update: if canWrite('samples')
+        && validSampleRequest()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status','completedAt','completedBy','updatedAt','updatedBy']);
+
+      allow delete: if isAdmin();
+    }
+
     match /audit_log/{entryId} {
 
       allow get, list: if isAdmin();

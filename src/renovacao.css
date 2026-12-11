@@ -1,0 +1,284 @@
+/* Renovação visual: menu lateral e telas.
+   NÃO se aplica a Enfesto e corte, Distribuir fichas nem Controle de gastos:
+   toda regra de conteúdo aqui é presa à classe da própria tela. */
+
+/* ===================== Menu lateral ===================== */
+@media screen {
+  html body .app-shell aside.sidebar {
+    background: linear-gradient(180deg, #1d2340 0%, #151a30 100%);
+    border-right: 0; color: #e9ebf7;
+  }
+  html body .app-shell aside.sidebar .sidebar-brand {
+    display: flex; align-items: center; gap: 11px; padding: 2px 6px 12px; margin: 0 0 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, .09);
+  }
+  html body .app-shell aside.sidebar .sidebar-brand .sidebar-logo {
+    width: 44px; height: 44px; background: #fff; border-radius: 12px; padding: 3px; object-fit: contain;
+  }
+  html body .app-shell aside.sidebar .sidebar-brand strong { color: #fff; font-size: 14.5px; letter-spacing: .02em; }
+  html body .app-shell aside.sidebar .sidebar-brand span { display: none; }
+  html body .app-shell aside.sidebar .sidebar-close { color: #fff; margin-left: auto; }
+
+  html body .app-shell aside.sidebar .sidebar-links { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.22) transparent; }
+  html body .app-shell aside.sidebar .sidebar-nav-group { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; padding: 0; }
+  html body .app-shell aside.sidebar .nav-label {
+    margin: 6px 10px 2px; padding: 0; font-size: 11px; font-weight: 700; letter-spacing: .09em; color: #8f97bd;
+  }
+
+  html body .app-shell aside.sidebar .nav-item {
+    display: flex; flex: none; align-items: center; gap: 10px; width: 100%;
+    height: 46px; min-height: 46px; margin: 0; padding: 0 10px;
+    border: 0; border-radius: 13px; background: transparent; box-shadow: none;
+    color: #dfe2f5; font-size: 14.5px; font-weight: 600; text-align: left;
+    transition: background .15s ease, color .15s ease;
+  }
+  html body .app-shell aside.sidebar .nav-item::before,
+  html body .app-shell aside.sidebar .nav-item::after,
+  html body .app-shell aside.sidebar .nav-active-indicator { display: none; }
+  html body .app-shell aside.sidebar .nav-item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; }
+  html body .app-shell aside.sidebar .nav-item svg {
+    flex: none; box-sizing: content-box; width: 18px; height: 18px; padding: 7px;
+    border-radius: 10px; background: rgba(255, 255, 255, .08); color: #b9b2ff !important;
+  }
+  html body .app-shell aside.sidebar .nav-item:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  html body .app-shell aside.sidebar .nav-item.active {
+    background: linear-gradient(100deg, #7867f5, #5b49d6); color: #fff; box-shadow: 0 8px 18px rgba(64, 45, 190, .38);
+  }
+  html body .app-shell aside.sidebar .nav-item.active svg { background: rgba(255, 255, 255, .2); color: #fff !important; }
+  html body .app-shell aside.sidebar .nav-item:focus-visible { outline: 2px solid #b9b2ff; outline-offset: 1px; }
+
+  html body .app-shell aside.sidebar .sidebar-bottom { border-top: 1px solid rgba(255, 255, 255, .09); padding-top: 8px; }
+  html body .app-shell aside.sidebar .sidebar-sync { color: #9aa2c7; border: 0; padding: 0 8px 4px; }
+  html body .app-shell aside.sidebar .user-mini { border: 0; border-radius: 13px; background: rgba(255, 255, 255, .06); padding: 8px; }
+  html body .app-shell aside.sidebar .user-meta strong { color: #fff; }
+  html body .app-shell aside.sidebar .user-meta span { color: #9aa2c7; }
+  html body .app-shell aside.sidebar .user-mini button { color: #dfe2f5; }
+}
+
+@media screen and (min-width: 901px) {
+  html body .app-shell aside.sidebar { width: 264px; padding: 12px 10px 10px; }
+  html body .app-shell .main-content { margin-left: 264px; }
+}
+
+/* Telas mais baixas: botões seguem grandes; só os espaços diminuem. */
+@media screen and (min-width: 901px) and (max-height: 760px) {
+  html body .app-shell aside.sidebar .nav-item { height: 42px; min-height: 42px; }
+  html body .app-shell aside.sidebar .nav-item svg { padding: 6px; }
+  html body .app-shell aside.sidebar .sidebar-nav-group { gap: 2px; margin-bottom: 6px; }
+  html body .app-shell aside.sidebar .sidebar-sync { display: none; }
+}
+
+/* ===================== Fichas de produção ===================== */
+@media screen {
+  html body .app-shell .creator-stage-tiles {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 14px;
+  }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile {
+    --stage: #e8751a; --soft: #fff3e8;
+    position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+    min-height: 0; padding: 16px; text-align: left; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 18px; background: var(--panel); color: var(--text);
+    box-shadow: 0 4px 14px rgba(23, 30, 60, .06); transition: transform .15s ease, box-shadow .15s ease;
+  }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile:nth-child(2) { --stage: #6d5ae6; --soft: #f0edff; }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile:nth-child(3) { --stage: #1678d1; --soft: #e9f4ff; }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile:nth-child(4) { --stage: #0c8f63; --soft: #e6f8f0; }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile::before {
+    content: ''; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--stage);
+  }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(23, 30, 60, .11); }
+
+  html body .app-shell .creator-stage-tiles .creator-tile-header { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; }
+  html body .app-shell .creator-stage-tiles .creator-stage-icon {
+    flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+    background: var(--soft); color: var(--stage);
+  }
+  html body .app-shell .creator-stage-tiles .creator-stage-icon svg { color: inherit; width: 20px; height: 20px; }
+  html body .app-shell .creator-stage-tiles .creator-tile-header strong { font-size: 15px; line-height: 1.25; color: inherit; }
+
+  html body .app-shell .creator-stage-tiles .creator-tile-stats { display: flex; align-items: flex-end; gap: 18px; margin: 0; }
+  html body .app-shell .creator-stage-tiles .creator-tile-stat { display: flex; align-items: baseline; gap: 5px; border: 0; padding: 0; }
+  html body .app-shell .creator-stage-tiles .creator-tile-stat b { font-size: 30px; line-height: 1; color: var(--stage); font-variant-numeric: tabular-nums; }
+  html body .app-shell .creator-stage-tiles .creator-tile-stat span { font-size: 12px; color: var(--muted); }
+  html body .app-shell .creator-stage-tiles .creator-tile-note {
+    margin: auto 0 0; padding-top: 9px; border-top: 1px dashed var(--line); font-size: 12px; line-height: 1.35; color: var(--muted);
+  }
+
+  /* Etapa escolhida: cartão preenchido com a cor dela. */
+  html body .app-shell .creator-stage-tiles .creator-stage-tile.selected {
+    background: var(--stage); border-color: var(--stage); color: #fff; box-shadow: 0 12px 26px color-mix(in srgb, var(--stage) 38%, transparent);
+  }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile.selected .creator-stage-icon { background: rgba(255,255,255,.2); color: #fff; }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile.selected :is(.creator-tile-header strong, .creator-tile-stat b, .creator-tile-stat span, .creator-tile-note) { color: #fff; }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile.selected .creator-tile-note { border-top-color: rgba(255,255,255,.35); }
+  html.dark body .app-shell .creator-stage-tiles .creator-stage-tile:not(.selected) .creator-stage-icon { background: color-mix(in srgb, var(--stage) 22%, transparent); }
+
+  html body .app-shell .creator-toolbar .primary-button { min-height: 46px; padding: 0 22px; font-size: 15px; border-radius: 13px; }
+  html body .app-shell .creator-stage-list .creator-sheet-card { border-left: 5px solid var(--mb-purple, #6858e8); border-radius: 14px; }
+  html body .app-shell .creator-stage-list .creator-sheet-details strong { font-size: 15px; }
+}
+
+/* ===================== Telas renovadas: cabeçalho em destaque ===================== */
+@media screen {
+  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page) > .page-heading,
+  html body .app-shell .order-page > .order-heading,
+  html body .app-shell .purchases-page > .purchase-heading,
+  html body .app-shell .sheets-page:has(.creator-stage-tiles) > .sheet-page-heading {
+    position: relative; margin-bottom: 14px; padding: 14px 18px 14px 24px;
+    border: 1px solid var(--line); border-radius: 18px; background: var(--panel);
+    box-shadow: 0 4px 14px rgba(23, 30, 60, .05);
+  }
+  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page) > .page-heading::before,
+  html body .app-shell .order-page > .order-heading::before,
+  html body .app-shell .purchases-page > .purchase-heading::before,
+  html body .app-shell .sheets-page:has(.creator-stage-tiles) > .sheet-page-heading::before {
+    content: ''; position: absolute; left: 10px; top: 16px; bottom: 16px; width: 5px; border-radius: 9px;
+    background: linear-gradient(180deg, #7867f5, #5b49d6);
+  }
+
+  /* ---------- Catálogo e amostras ---------- */
+  html body .app-shell :is(.photos-page, .production-page) .production-card {
+    border-radius: 18px; overflow: hidden; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  html body .app-shell :is(.photos-page, .production-page) .production-card:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(23, 30, 60, .13); }
+  html body .app-shell .photos-page .model-photo-ref {
+    display: inline-block; width: fit-content; padding: 3px 9px; border-radius: 999px;
+    background: color-mix(in srgb, var(--mb-purple, #6858e8) 12%, var(--panel));
+  }
+  html body .app-shell .photos-page .model-card-actions .outline-button:nth-child(3) {
+    background: var(--mb-purple, #6858e8); border-color: var(--mb-purple, #6858e8); color: #fff;
+  }
+  html body .app-shell .photos-page .model-card-actions .outline-button:nth-child(3) svg { color: #fff; }
+
+  /* ---------- OCs e pagamentos: mesmo esquema, cartões coloridos ---------- */
+  html body .app-shell .order-summary-filters .order-stat-button { --stat: #6d5ae6; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--stat) 30%, var(--line)); background: color-mix(in srgb, var(--stat) 8%, var(--panel)); }
+  html body .app-shell .order-summary-filters .order-stat-progress { --stat: #1678d1; }
+  html body .app-shell .order-summary-filters .order-stat-overdue { --stat: #d03b3b; }
+  html body .app-shell .order-summary-filters .order-stat-done { --stat: #0c8f63; }
+  html body .app-shell .order-summary-filters .order-stat-pending { --stat: #b4549f; }
+  html body .app-shell .order-summary-filters .order-stat-button strong { color: var(--stat); font-size: 25px; }
+  html body .app-shell .order-summary-filters .order-stat-button.selected { background: var(--stat); border-color: var(--stat); }
+  html body .app-shell .order-summary-filters .order-stat-button.selected :is(strong, small, svg, .order-stat-title) { color: #fff; }
+
+  /* ---------- Oficinas e informações em cartões lado a lado ---------- */
+  html body .app-shell .workshops-page .office-directory-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  html body .app-shell .workshops-page .office-directory-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 10px 12px;
+    padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
+  }
+  html body .app-shell .workshops-page .office-directory-contact,
+  html body .app-shell .workshops-page .office-directory-actions { grid-column: 1 / -1; min-width: 0; }
+  html body .app-shell .workshops-page .office-directory-contact { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-wrap: anywhere; }
+  html body .app-shell .workshops-page .office-directory-actions { display: flex; gap: 8px; margin-top: auto; justify-content: flex-start; }
+
+  html body .app-shell .info-page .simple-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  html body .app-shell .info-page .info-card { display: flex; flex-direction: column; border-radius: 16px; overflow-wrap: anywhere; }
+  html body .app-shell .info-page .simple-card-actions { margin-top: auto; }
+
+  /* ---------- Compras e preços ---------- */
+  html body .app-shell .purchases-page :is(.purchase-kpis > div, .purchase-panel) { border-radius: 16px; }
+  html body .app-shell .ref-price-page .catalog-panel { border-radius: 18px; }
+}
+
+@media screen and (max-width: 1100px) {
+  html body .app-shell .creator-stage-tiles { grid-template-columns: 1fr 1fr; }
+}
+
+@media screen and (max-width: 700px) {
+  html body .app-shell .creator-stage-tiles { gap: 10px; }
+  html body .app-shell .creator-stage-tiles .creator-stage-tile { padding: 14px 12px 12px; }
+  html body .app-shell .creator-stage-tiles .creator-tile-header { flex-direction: column; align-items: flex-start; gap: 6px; }
+  html body .app-shell .creator-stage-tiles .creator-tile-header strong { font-size: 13px; }
+  html body .app-shell .creator-stage-tiles .creator-tile-stats { flex-wrap: wrap; gap: 4px 12px; }
+  html body .app-shell .creator-stage-tiles .creator-tile-stat b { font-size: 23px; }
+  html body .app-shell .creator-stage-tiles .creator-tile-note { font-size: 11px; }
+}
+
+/* Tema escuro: o botão da tela atual continua destacado. */
+@media screen {
+  html body .app-shell aside.sidebar .nav-item.active,
+  html.dark body .app-shell aside.sidebar .nav-item.active {
+    background: linear-gradient(100deg, #7867f5, #5b49d6) !important; color: #fff !important;
+  }
+}
+
+/* ===================== Pedidos de amostra ===================== */
+@media screen {
+  .request-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #d03b3b; color: #fff; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; }
+  .request-page { max-width: 760px; margin: 0 auto; padding: 18px 16px 40px; }
+  .request-head { margin-bottom: 14px; }
+  .request-head h1 { margin: 0 0 3px; font-size: 22px; }
+  .request-head p { margin: 0; font-size: 13px; color: var(--muted); }
+  .request-form { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
+  .request-form > label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
+  .request-form small { font-weight: 400; color: var(--muted); }
+  .request-form > label :is(input, textarea) { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-weight: 400; font-size: 15px; resize: vertical; }
+  .request-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px; border: 2px dashed var(--line); border-radius: 14px; cursor: pointer; color: var(--mb-purple, #6858e8); position: relative; }
+  .request-drop span { font-size: 12px; color: var(--muted); }
+  .request-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .request-drop:focus-within { outline: 2px solid var(--mb-purple, #6858e8); }
+  .request-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .request-preview img { max-width: 100%; max-height: 260px; border-radius: 12px; }
+  html body .app-shell .request-submit, html body .app-shell .request-ready { min-height: 48px; justify-content: center; font-size: 15px; }
+  html body .app-shell .request-ready { flex: 1 1 200px; background: #0c8f63; border-color: #0c8f63; }
+  .request-list { display: flex; flex-direction: column; gap: 10px; }
+  .request-card { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); overflow: hidden; }
+  .request-card.open { border-color: var(--mb-purple, #6858e8); }
+  .request-card.done { opacity: .8; }
+  .request-summary { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px 10px 10px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+  .request-summary > :is(img, .request-noimage) { flex: none; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; }
+  .request-noimage { display: grid; place-items: center; background: color-mix(in srgb, var(--mb-purple, #6858e8) 12%, var(--panel)); color: var(--mb-purple, #6858e8); font-weight: 700; }
+  .request-summary > span:not(.request-noimage) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .request-summary strong { font-size: 15px; overflow-wrap: anywhere; }
+  .request-summary small { color: var(--muted); font-size: 12px; }
+  .request-card.open .request-summary > svg { transform: rotate(180deg); }
+  .request-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .request-body p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+  .request-photo { padding: 0; border: 0; background: none; cursor: zoom-in; align-self: flex-start; }
+  .request-photo img { max-width: 100%; max-height: 420px; border-radius: 12px; display: block; }
+  .request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .request-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 36px 16px; border: 2px dashed var(--line); border-radius: 18px; color: var(--muted); text-align: center; }
+  .request-history { margin-top: 18px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .request-history > button { align-self: center; }
+}
+
+/* ===================== Identidade MB: grafite e laranja =====================
+   Menu, topo e telas renovadas. Enfesto, Distribuir fichas e Gastos ficam de fora. */
+@media screen {
+  .request-photo img { max-height: 300px; }
+
+  html body .app-shell aside.sidebar { background: linear-gradient(180deg, #1b1d22 0%, #101114 100%); box-shadow: inset -3px 0 0 #c8430f; }
+  html body .app-shell aside.sidebar .sidebar-brand strong::after {
+    content: 'GESTÃO DE PRODUÇÃO'; display: block; margin-top: 2px; font-size: 9.5px; font-weight: 700; letter-spacing: .14em; color: #ff9a5c;
+  }
+  html body .app-shell aside.sidebar .nav-label { color: #8d9099; }
+  html body .app-shell aside.sidebar .nav-item { color: #e4e5e9; border-radius: 10px; }
+  html body .app-shell aside.sidebar .nav-item svg { color: #ff9a5c !important; border-radius: 8px; }
+  html body .app-shell aside.sidebar .nav-item.active,
+  html.dark body .app-shell aside.sidebar .nav-item.active {
+    background: linear-gradient(100deg, #d9531a, #b5340c) !important; box-shadow: 0 8px 18px rgba(181, 52, 12, .35);
+  }
+  html body .app-shell aside.sidebar .nav-item.active svg { color: #fff !important; }
+  html body .app-shell aside.sidebar .nav-item:focus-visible { outline-color: #ff9a5c; }
+  html body .app-shell aside.sidebar .user-meta span { color: #9a9da6; }
+
+  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page) > .page-heading::before,
+  html body .app-shell .order-page > .order-heading::before,
+  html body .app-shell .purchases-page > .purchase-heading::before,
+  html body .app-shell .sheets-page:has(.creator-stage-tiles) > .sheet-page-heading::before { background: linear-gradient(180deg, #ee6a24, #b5340c); }
+
+  /* Cor de destaque das telas renovadas */
+  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page, .order-page, .purchases-page, .request-page, .combined-work-tabs, .sheets-page:has(.creator-stage-tiles)) { --mb-purple: #c8430f; }
+  html body .app-shell :is(.photos-page, .production-page, .info-page, .workshops-page, .ref-price-page, .order-page, .purchases-page, .request-page, .sheets-page:has(.creator-stage-tiles)) .primary-button:not(.request-ready) {
+    background: #c8430f; border-color: #c8430f; color: #fff; box-shadow: 0 6px 14px rgba(200, 67, 15, .24);
+  }
+  html body .app-shell .photos-page .model-card-actions .outline-button:nth-child(3) { background: #1f232b; border-color: #1f232b; }
+  html body .app-shell .photos-page .model-photo-ref,
+  html body .app-shell .creator-stage-list .creator-sheet-details b { color: #c8430f; }
+  html body .app-shell .creator-stage-list .creator-sheet-card { border-left-color: #c8430f; }
+  html body .app-shell .order-summary-filters .order-stat-button:first-child { --stat: #2b303a; }
+  html.dark body .app-shell .order-summary-filters .order-stat-button:first-child { --stat: #9aa3b5; }
+  html body .app-shell :is(.combined-work-tabs, .order-tabs) button.active { color: #c8430f; border-bottom-color: #c8430f; background: color-mix(in srgb, #c8430f 9%, transparent); }
+  html body .app-shell .combined-work-tabs button { min-height: 44px; }
+  html body .app-shell .combined-work-tabs button.active svg, html body .app-shell .order-tabs button.active svg { color: #c8430f; }
+}
