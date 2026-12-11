@@ -585,14 +585,16 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
 
       allow update: if (
-        canWrite('orders')
+        // Esta condição vem primeiro: numa troca de nome, a validação longa
+        // abaixo estouraria o limite de expressões e recusaria a gravação.
+        request.resource.data.office == resource.data.office
+        && canWrite('orders')
         && validCutOrder()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.source == resource.data.source
         // A edição comum nunca troca costureiro: somente a operação
         // especial de transferência, disponível ao dono/delegado autorizado.
-        && request.resource.data.office == resource.data.office
       ) || (
         // Transferência de oficina por dono/editor delegado.
         // Somente nome, vínculo e auditoria técnica podem mudar; nenhum
