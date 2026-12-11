@@ -34,11 +34,11 @@ test('Pronto manual e antigo estado store continuam em Prontos', () => {
   assert.equal(visibleSampleStage({status:'done', createdAt:stamp(100), completedAt:stamp(100)}), 'done');
   assert.equal(visibleSampleStage({...legacy(),completedAt:stamp(100,10)}), 'done');
 });
-test('Amostras lista apenas Em andamento e Cortes oferece Todos, Em andamento e Prontos', () => {
+test('Amostras lista apenas Em andamento e Cortes oferece Em andamento e Prontos', () => {
   const samples = read('src/SampleWorkflow.tsx');
   assert.match(samples, /view === 'samples'[\s\S]*?visibleSampleStage\(x\) === 'in_progress'/);
-  assert.match(samples, /filter === 'all' \|\| visibleSampleStage\(x\) === filter/);
-  assert.match(samples, /setFilter\('all'\)/);
+  assert.match(samples, /: visibleSampleStage\(x\) === filter\)/);
+  assert.doesNotMatch(samples, /setFilter\('all'\)/);
   assert.match(samples, /setFilter\('in_progress'\)/);
   assert.match(samples, /setFilter\('done'\)/);
   assert.match(samples, /items\.filter\(isAutoDeliveredSample\)/);

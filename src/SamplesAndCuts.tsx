@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import type { Model } from './lib/catalog';
 import { ListTodo, Scissors } from 'lucide-react';
-import { AddSampleDialog,requestedOcs,SampleRequestQueue,useSampleRequests,type PickedSample } from './SampleRequests';
+import { AddSampleDialog,madeSamples,requestedOcs,SampleRequestQueue,useSampleRequests,type PickedSample } from './SampleRequests';
 import { PageActiveContext,readPageMemory,usePageMemory } from './lib/pageMemory';
 const SampleWorkflow=lazy(()=>import('./SampleWorkflow'));
 type Key='samples'|'cuts';
@@ -23,5 +23,5 @@ export default function SamplesAndCuts({db,user,models,isAdmin,canViewSamples,ca
   return <div className="combined-work-area"><div className="combined-work-tabs" aria-label="Amostras e cortes">
     {canViewSamples&&<button className={tab==='samples'?'active':''} onClick={()=>{setTab('samples');setVisited(old=>old.includes('samples')?old:[...old,'samples'])}}><ListTodo size={17}/> A fazer{waiting>0&&<span className="request-badge">{waiting}</span>}</button>}
     {canViewCuts&&<button className={tab==='cuts'?'active':''} onClick={()=>{setTab('cuts');setVisited(old=>old.includes('cuts')?old:[...old,'cuts'])}}><Scissors size={17}/> Cortes e fotos</button>}
-  </div>{visited.filter(x=>available.includes(x)).map(item=><div key={item} hidden={item!==tab} className="combined-work-content"><PageActiveContext.Provider value={outerActive&&item===tab}><>{item==='samples'&&<SampleRequestQueue db={db} user={user} canEdit={canEditSamples} isAdmin={isAdmin} {...requests}/>}<Suspense fallback={<div className="empty-state">Carregando...</div>}><SampleWorkflow view={item} db={db} user={user} models={models} isAdmin={isAdmin} canReadOrders={canReadOrders} hideTailor={hideTailor} canEdit={item==='samples'?canEditSamples:canEditCuts} onRequest={item==='samples'&&canEditSamples?setPicked:undefined} requested={requestedOcs(requests.items)}/></Suspense></></PageActiveContext.Provider></div>)}{picked&&outerActive&&tab==='samples'&&<AddSampleDialog db={db} user={user} sample={picked} onClose={()=>setPicked(null)}/>}</div>;
+  </div>{visited.filter(x=>available.includes(x)).map(item=><div key={item} hidden={item!==tab} className="combined-work-content"><PageActiveContext.Provider value={outerActive&&item===tab}><>{item==='samples'&&<SampleRequestQueue db={db} user={user} canEdit={canEditSamples} isAdmin={isAdmin} {...requests}/>}<Suspense fallback={<div className="empty-state">Carregando...</div>}><SampleWorkflow view={item} db={db} user={user} models={models} isAdmin={isAdmin} canReadOrders={canReadOrders} hideTailor={hideTailor} canEdit={item==='samples'?canEditSamples:canEditCuts} onRequest={item==='samples'&&canEditSamples?setPicked:undefined} requested={requestedOcs(requests.items)} made={item==='cuts'?madeSamples(requests.items):undefined} canReopenMade={canEditSamples}/></Suspense></></PageActiveContext.Provider></div>)}{picked&&outerActive&&tab==='samples'&&<AddSampleDialog db={db} user={user} sample={picked} onClose={()=>setPicked(null)}/>}</div>;
 }

@@ -128,6 +128,49 @@ export function AddSampleDialog({ db, user, sample, onClose }: { db: Firestore; 
   </div>, document.body);
 }
 
+/** Pedidos marcados como prontos, com os dados separados para aparecer em Cortes > Prontos. */
+export const madeSamples = (items: SampleRequest[]) => items.filter(item => item.status === 'done')
+  .sort((a, b) => millis(b.completedAt) - millis(a.completedAt))
+  .map(item => {
+    const lines = item.description.split('\n');
+    const reference = lines[0]?.startsWith('REF ') ? lines.shift()!.slice(4) : '';
+    return {
+      id: item.id, oc: item.title.match(OC_PREFIX)?.[1] || '', name: item.title.replace(OC_PREFIX, ''),
+      reference, note: lines.join('\n').trim(), imageData: item.imageData, completed: when(item.completedAt),
+    };
+  });
+export type MadeSample = ReturnType<typeof madeSamples>[number];
+
+export function MadeSampleCard({ db, user, sample, canReopen, onOpen }: { db: Firestore; user: User; sample: MadeSample; canReopen: boolean; onOpen: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const reopen = async () => {
+    setBusy(true); setMessage('');
+    try {
+      await updateDoc(doc(db, COLLECTION, sample.id), { status: 'pending', completedAt: null, completedBy: null, updatedAt: serverTimestamp(), updatedBy: user.uid });
+    } catch (reason) { setMessage(failure(reason)); setBusy(false); }
+  };
+  return <article className="production-card made-sample-card">
+    <div className="production-photo">
+      {sample.imageData
+        ? <button type="button" className="made-sample-photo" onClick={onOpen} aria-label={`Ampliar foto de ${sample.name}`}><img src={sample.imageData} alt={`Foto de ${sample.name}`} loading="lazy" decoding="async" /></button>
+        : <div className="model-photo-placeholder"><ImagePlus size={28} /><span>Sem foto</span></div>}
+      <span className="production-status done">PRONTO</span>
+    </div>
+    <div className="production-details">
+      {sample.oc && <div className="production-oc">OC {sample.oc}</div>}
+      <h3>{sample.name}</h3>
+      <dl>
+        {sample.reference && <div><dt>REF</dt><dd>{sample.reference}</dd></div>}
+        <div><dt>Pronto em</dt><dd>{sample.completed}</dd></div>
+      </dl>
+      <p className="made-sample-note"><strong>Observação</strong>{sample.note || 'Sem observação'}</p>
+      {message && <div className="production-alert" role="alert">{message}</div>}
+      {canReopen && <div className="production-actions"><button type="button" className="outline-button" disabled={busy} onClick={() => void reopen()}><RotateCcw size={16} /> Voltar para A fazer</button></div>}
+    </div>
+  </article>;
+}
+
 type ListProps = { db: Firestore; user: User; items: SampleRequest[]; loading: boolean; error: string; canEdit: boolean; isAdmin: boolean };
 
 export function SampleRequestQueue({ db, user, items, loading, error, canEdit, isAdmin }: ListProps) {

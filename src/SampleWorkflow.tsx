@@ -8,6 +8,7 @@ import { Layers3, Camera, Check, CheckCircle2, Clock3, Filter, ImagePlus, Plus, 
 import { normalizeReference, normalizeText, type Model } from './lib/catalog';
 import { MODEL_TYPE_OPTIONS, matchesModelSearch, matchesModelType, modelType, type ModelType } from './lib/modelTypes';
 import PhotoLightbox from './PhotoLightbox';
+import { MadeSampleCard, type MadeSample } from './SampleRequests';
 import InitialCutCsvImport from './InitialCutCsvImport';
 import { optimizePhoto } from './lib/photos';
 import { PageActiveContext, readPageMemory, usePageMemory } from './lib/pageMemory';
@@ -21,13 +22,13 @@ import { suggestionModels, warmSuggestionPhotos } from './lib/suggestionPhotos';
 // Novas alterações e a interface usam somente Em andamento e Pronto.
 type Stage = 'in_progress' | 'done' | 'store';
 type VisibleStage = 'in_progress' | 'done';
-type StageFilter = VisibleStage | 'all';
+type StageFilter = VisibleStage;
 type Production = {
   id: string; oc: string; name: string; reference: string; tailor: string; quantity?: string; orderId?: string;
   imageData: string; status: Stage; createdAt?: unknown; createdBy?: string|null; updatedAt?: unknown; completedAt?: unknown; completedBy?: string|null;
 };
 type View = 'samples' | 'cuts';
-type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; hideTailor:boolean; models: Model[]; onRequest?:(sample:{oc:string;name:string;reference:string;imageData:string})=>void; requested?:string[] };
+type Props = { view: View; db: Firestore; user: User; canEdit: boolean; isAdmin:boolean; canReadOrders:boolean; hideTailor:boolean; models: Model[]; onRequest?:(sample:{oc:string;name:string;reference:string;imageData:string})=>void; requested?:string[]; made?: MadeSample[]; canReopenMade?: boolean; };
 function ReferenceSuggestions({reference,models,onOpen}:{reference:string;models:Model[];onOpen:(model:Model)=>void}) {
   const refs=normalizeReference(reference).split(' / ').filter(Boolean);
   const matches=suggestionModels(reference,models);
@@ -162,17 +163,17 @@ function SamplePhotoStack({
   </div>;
 }
 
-export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canReadOrders, hideTailor, models, onRequest, requested }: Props) {
+export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canReadOrders, hideTailor, models, onRequest, requested, made, canReopenMade }: Props) {
   const pageActive=useContext(PageActiveContext);
   const [items, setItems] = useState<Production[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const pageMemoryKey = `mb-referencias:${user.uid}:${view}:status-v2`;
-  const [initialPageState] = useState(() => readPageMemory(pageMemoryKey, { search: '', typeFilter: 'all' as ModelType, filter: 'all' as StageFilter }));
+  const [initialPageState] = useState(() => readPageMemory(pageMemoryKey, { search: '', typeFilter: 'all' as ModelType, filter: 'in_progress' as StageFilter }));
   const [search, setSearch] = useState(String(initialPageState.search || ''));
   const [typeFilter, setTypeFilter] = useState<ModelType>((initialPageState.typeFilter as ModelType) || 'all');
-  const [filter, setFilter] = useState<StageFilter>((initialPageState.filter as StageFilter) || 'all');
+  const [filter, setFilter] = useState<StageFilter>(initialPageState.filter === 'done' ? 'done' : 'in_progress');
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Production | null>(null);
   const [oc, setOc] = useState('');
@@ -273,7 +274,7 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
 
   const filtered = useMemo(() => items.filter(x => view === 'samples'
     ? visibleSampleStage(x) === 'in_progress'
-    : filter === 'all' || visibleSampleStage(x) === filter)
+    : visibleSampleStage(x) === filter)
     .filter(x => matchesModelType(x.name,typeFilter))
     .filter(x => !search.trim() || normalizeText([x.oc, x.name, x.reference, ...(hideTailor?[]:[x.tailor])].join(' ')).includes(normalizeText(search)) || matchesModelSearch(x.name, search))
     .sort((a,b)=> {
@@ -289,6 +290,10 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
       return normalizeText(a.oc).localeCompare(normalizeText(b.oc),'pt-BR');
     }), [items, view, filter, search, typeFilter, hideTailor]);
 
+  // Pedidos de "A fazer" já prontos aparecem junto dos cortes prontos.
+  const shownMade = view === 'cuts' && filter === 'done' ? (made || [])
+    .filter(x => matchesModelType(x.name,typeFilter))
+    .filter(x => !search.trim() || normalizeText([x.oc, x.name, x.reference, x.note].join(' ')).includes(normalizeText(search))) : [];
   useEffect(()=>setVisibleCount(48),[search,typeFilter,filter,view]);
   const displayed=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
   useEffect(()=>{
@@ -842,13 +847,13 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
       <div className="stat-card samples-count-card samples-count-records"><div className="stat-icon teal"><Layers3/></div><div><span>Cards em andamento</span><strong>{loading ? '—' : progress.toLocaleString('pt-BR')}</strong><small>{filtered.length===progress?'Amostras pendentes':'Exibindo '+filtered.length.toLocaleString('pt-BR')+' após filtros'}</small></div></div>
     </section>}
 
-    {view === 'cuts' && <section className="stats-grid"><div className="stat-card"><div className="stat-icon amber"><Clock3/></div><div><span>Em andamento</span><strong>{progress}</strong><small>Aguardando finalização</small></div></div><div className="stat-card"><div className="stat-icon green"><CheckCircle2/></div><div><span>Prontos</span><strong>{finished}</strong><small>Cortes finalizados</small></div></div></section>}
+    {view === 'cuts' && <section className="stats-grid"><div className="stat-card"><div className="stat-icon amber"><Clock3/></div><div><span>Em andamento</span><strong>{progress}</strong><small>Aguardando finalização</small></div></div><div className="stat-card"><div className="stat-icon green"><CheckCircle2/></div><div><span>Prontos</span><strong>{finished + (made?.length || 0)}</strong><small>Cortes e amostras finalizados</small></div></div></section>}
 
     <section className="catalog-panel production-panel">
       <div className="production-toolbar">
         <label className="search-box"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={hideTailor?'Pesquisar OC, peça ou REF...':'Pesquisar OC, peça, REF ou costureiro...'}/></label>
         <label className="filter-select model-type-filter"><Filter size={16}/><select aria-label={view==='samples'?'Filtrar amostras por tipo de peça':'Filtrar cortes por tipo de peça'} value={typeFilter} onChange={e=>setTypeFilter(e.target.value as ModelType)}>{MODEL_TYPE_OPTIONS.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
-        {view === 'cuts'&&<div className="production-tabs"><button className={filter==='all'?'chosen':''} onClick={()=>setFilter('all')}><Layers3 size={15}/> Todos ({items.length})</button><button className={filter==='in_progress'?'chosen':''} onClick={()=>setFilter('in_progress')}><Clock3 size={15}/> Em andamento ({progress})</button><button className={filter==='done'?'chosen':''} onClick={()=>setFilter('done')}><Check size={15}/> Prontos ({finished})</button></div>}
+        {view === 'cuts'&&<div className="production-tabs"><button className={filter==='in_progress'?'chosen':''} onClick={()=>setFilter('in_progress')}><Clock3 size={15}/> Em andamento ({progress})</button><button className={filter==='done'?'chosen':''} onClick={()=>setFilter('done')}><Check size={15}/> Prontos ({finished + (made?.length || 0)})</button></div>}
       </div>
 
       {view==='cuts'&&selectionMode&&<div className="bulk-select-toolbar" role="region" aria-label="Exclusão de OCs selecionadas">
@@ -863,8 +868,8 @@ export default function SampleWorkflow({ view, db, user, canEdit, isAdmin, canRe
       {message&&<div className="production-ok">{message}</div>}
 
       {loading?<div className="empty-state"><RefreshCw className="spin"/> Carregando produção...</div>:
-      !filtered.length?<div className="empty-state"><Scissors size={28}/><strong>Nenhum registro encontrado</strong><span>{view === 'samples' ? 'Nenhuma amostra em andamento. Os cortes prontos ficam na aba Prontos de Cortes e fotos.' : 'Não há cortes nesta situação.'}</span></div>:
-      <div className="production-grid">{displayed.map(original=>{const p=currentInfo(original);const cardImage=p.imageData||'';return <article className={`production-card ${selectedCutIds.includes(p.id)?'bulk-card-selected':''} ${view==='samples'?'sample-card-clickable':''}`} key={p.id} onMouseEnter={view==='samples'?()=>warmReference(p.reference):undefined} onFocus={view==='samples'?()=>warmReference(p.reference):undefined} onTouchStart={view==='samples'?()=>warmReference(p.reference):undefined} onClick={view==='samples'?()=>setSuggestion(p):undefined}>
+      !filtered.length&&!shownMade.length?<div className="empty-state"><Scissors size={28}/><strong>Nenhum registro encontrado</strong><span>{view === 'samples' ? 'Nenhuma amostra em andamento. Os cortes prontos ficam na aba Prontos de Cortes e fotos.' : 'Não há cortes nesta situação.'}</span></div>:
+      <div className="production-grid">{shownMade.map(sample=><MadeSampleCard key={sample.id} db={db} user={user} sample={sample} canReopen={!!canReopenMade} onOpen={()=>setLightbox({images:[sample.imageData],index:0,name:sample.name,reference:sample.reference,oc:sample.oc})}/>)}{displayed.map(original=>{const p=currentInfo(original);const cardImage=p.imageData||'';return <article className={`production-card ${selectedCutIds.includes(p.id)?'bulk-card-selected':''} ${view==='samples'?'sample-card-clickable':''}`} key={p.id} onMouseEnter={view==='samples'?()=>warmReference(p.reference):undefined} onFocus={view==='samples'?()=>warmReference(p.reference):undefined} onTouchStart={view==='samples'?()=>warmReference(p.reference):undefined} onClick={view==='samples'?()=>setSuggestion(p):undefined}>
         {view==='cuts'&&selectionMode&&<label className="bulk-card-checkbox"><input type="checkbox" disabled={busy} aria-label={`Selecionar OC ${p.oc}`} checked={selectedCutIds.includes(p.id)} onChange={e=>setSelectedCutIds(ids=>e.target.checked?[...new Set([...ids,p.id])]:ids.filter(id=>id!==p.id))}/><span>Selecionar</span></label>}
 
         <div className="production-photo">{cardImage?(view==='samples'?<button type="button" className="sample-card-image" onClick={()=>setSuggestion(p)} aria-label={`Ver detalhes da OC ${p.oc}`}><img src={cardImage} alt={`Foto de ${p.name}`} loading="lazy" decoding="async"/></button>:<SamplePhotoStack db={db} sample={p} loadGallery={true} onOpen={(images,index)=>setLightbox({images:[...images],index,name:p.name,reference:p.reference,oc:p.oc})} onMore={images=>setLightbox(current=>current?.oc===p.oc&&current.images[0]===p.imageData?{...current,images}:current)}/>):<div className="model-photo-placeholder"><ImagePlus size={28}/><span>Foto pendente</span></div>}{view === 'cuts' && <span className={`production-status ${visibleSampleStage(p)}`}>{visibleSampleStage(p)==='in_progress'?'EM ANDAMENTO':'PRONTO'}</span>}</div>
