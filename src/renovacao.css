@@ -441,3 +441,12 @@
 .history-changes .to { color: #0f7a5c; font-weight: 800; }
 .history-empty-detail { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 .history-raw { margin-top: 8px; }
+
+/* Aviso de preço por REF na ficha */
+.sheet-ref-price { margin: 8px 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; }
+.sheet-ref-price p { margin: 4px 0 8px; color: inherit; }
+.sheet-ref-price.is-known { background: rgba(18, 163, 122, .12); color: #0f7a5c; }
+.sheet-ref-price.is-new { background: rgba(224, 142, 30, .15); color: #8a5a14; border: 1px solid rgba(224, 142, 30, .45); }
+.sheet-ref-price label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.sheet-ref-price input { min-height: 38px; border-radius: 8px; border: 1px solid #c9a86a; padding: 0 10px; background: #fff; color: #111; font: inherit; }
+.sheet-ref-price small { display: block; margin-top: 6px; }

@@ -6,6 +6,8 @@ export type PrintableSheet = {
   officeInstructions: string; oc: string; withdrawalDate?: string; volumes?: string;
   tailorInstructions: string; finishingInstructions: string;
   colors: SheetColorRow[]; assignedTailor: string;
+  /** Valor por peça já formatado (ex.: R$ 4,50). Aparece junto da O.C. */
+  piecePrice?: string;
 };
 const quantity = (value: string) => { const t=String(value??'').trim(); return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) ? Number(t) : 0; };
 const sizes = ['p','m','g','gg','xg'] as const;
@@ -28,7 +30,7 @@ export default function SheetPrint({sheet}:{sheet:PrintableSheet}) {
       <div className="sheet-right">
         <div className="sheet-field"><strong>Oficina - Costureiro</strong><span>{sheet.assignedTailor}</span></div>
         <div className="sheet-field"><strong>Inf. p/ oficina</strong><span>{sheet.officeInstructions}</span></div>
-        <div className="sheet-field"><strong>O.C:</strong><span>{sheet.oc}</span></div>
+        <div className="sheet-field"><strong>O.C:{sheet.piecePrice?' / Valor por peça:':''}</strong><span>{sheet.oc}{sheet.piecePrice?` · ${sheet.piecePrice}`:''}</span></div>
         <div className="sheet-field"><strong>Informações dos costureiros:</strong><span>{sheet.tailorInstructions}</span></div>
       </div>
     </div>

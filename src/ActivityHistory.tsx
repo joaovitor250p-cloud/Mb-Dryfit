@@ -21,6 +21,7 @@ const LABELS: Record<string, string> = {
   conferiu_entrega_defeitos_oc: 'Entrega e defeitos conferidos',
   desmarcou_pagamento_oc: 'Pagamento desmarcado',
   corte_pronto: 'Corte marcado como pronto',
+  preco_ref_cadastrado: 'Preço de REF cadastrado',
   pedido_amostra_criado: 'Pedido adicionado em A fazer',
   pedido_amostra_pronto: 'Pedido de amostra marcado como pronto',
   pedido_amostra_voltou: 'Pedido de amostra voltou para A fazer',
@@ -38,7 +39,7 @@ const LABELS: Record<string, string> = {
 };
 
 const GROUPS: [string, string, RegExp][] = [
-  ['fichas', 'Fichas e distribuição', /^(ficha_|production_sheet|tailor_)/],
+  ['fichas', 'Fichas e distribuição', /^(ficha_|production_sheet|tailor_|preco_)/],
   ['ocs', 'OCs e pagamentos', /^(oc_|conferiu_|desmarcou_|importacao_csv)/],
   ['amostras', 'Amostras e cortes', /^(pedido_amostra|corte_|excluiu_oc|padronizou_)/],
   ['modelos', 'Catálogo de modelos', /^(adicionou|editou|excluiu|importou)/],

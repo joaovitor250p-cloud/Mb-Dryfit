@@ -103,6 +103,14 @@ export const STARTER_PRICES:ReferencePrice[]=[
   {reference:'10162',type:'M.L.',price:'6'},
   {reference:'10002',type:'M.L.',price:'5'}
 ];
+/** Preço padrão já cadastrado para a REF (e o tipo, quando informado). Vazio se não houver. */
+export const registeredPrice=(prices:ReferencePrice[],reference:string,type=''):string=>{
+  const key=String(reference||'').trim().toUpperCase();
+  if(!key)return '';
+  const kind=type?normalizedGarmentType(type):'';
+  const found=prices.find(p=>p.reference.trim().toUpperCase()===key&&(!kind||normalizedGarmentType(p.type)===kind)&&Number.isFinite(parsePrice(String(p.price||''))));
+  return found?String(found.price):'';
+};
 export const KEY=(type:string,reference:string)=>`${type.trim().toLowerCase().replace(/\./g,'')}__${reference.trim().toUpperCase()}`;
 // Aceita 4,50 / 4.50 / R$ 1.234,56; nunca interpreta 4.50 como 450.
 export const parsePrice=(raw:string):number=>{

@@ -5,7 +5,8 @@ import type {User} from 'firebase/auth';
 import {createPortal} from 'react-dom';
 import SheetPrint,{type PrintableSheet} from './SheetPrint';
 import type {Firestore} from 'firebase/firestore';
-import {collection,doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {collection,doc,getDocs,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {currency,parsePrice,registeredPrice} from './lib/referencePrices';
 import {AlertTriangle,CheckCircle2,ChevronDown,ClipboardList,Clock3,FileCheck2,Layers3,PackageCheck,Printer,Save,Scissors,Search,ShieldCheck,Warehouse} from 'lucide-react';
 import {PageActiveContext} from './lib/pageMemory';
 import {safeProviderMessage} from './lib/safeMessage';
@@ -50,7 +51,15 @@ export default function EnfestoPage({db,user,companyId,canEdit,catalogModels,isA
  const [editingSheetId,setEditingSheetId]=useState('');
  selectedSheetRef.current=selectedId;
  const [printSheet,setPrintSheet]=useState<PrintableSheet|null>(null);
- const print=(sheet:Sheet)=>{
+ const print=async(sheet:Sheet)=>{
+  // Valor por peça cadastrado para a REF (se o Firebase deixar ler); não impede a impressão.
+  let piecePrice='';
+  try{
+   const list=(await getDocs(collection(db,'reference_prices'))).docs.map(item=>item.data() as {reference:string;type:string;price:string});
+   const raw=registeredPrice(list,sheet.reference,sheet.pieceType||'');
+   const amount=parsePrice(raw);
+   if(raw&&Number.isFinite(amount))piecePrice=currency(amount);
+  }catch{/* sem permissão para ver preços: a ficha sai sem o valor */}
   const colors=(sheet.colors||[]).map(row=>({...row,detalhes:String((row as FichaCor&{detalhes?:string}).detalhes||'')}));
   setPrintSheet({
    oc:sheet.oc,reference:sheet.reference,model:sheet.model,client:sheet.client||'MB',pieceType:sheet.pieceType||'',
@@ -58,7 +67,7 @@ export default function EnfestoPage({db,user,companyId,canEdit,catalogModels,isA
    officeInstructions:sheet.officeInstructions||'',withdrawalDate:sheet.withdrawalDate||'',
    volumes:sheet.volumes||'',tailorInstructions:sheet.tailorInstructions||'',
    finishingInstructions:sheet.finishingInstructions||'',assignedTailor:sheet.assignedTailor||'',
-   colors
+   colors,piecePrice
   });
  };
  useEffect(()=>{
