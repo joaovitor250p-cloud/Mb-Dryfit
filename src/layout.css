@@ -244,3 +244,24 @@
   html body .app-shell .order-friday .order-payment-guidance { padding: 8px 12px; max-width: none; }
   html body .app-shell .order-friday .order-friday-pix { padding: 8px 12px; }
 }
+
+/* Planilha de OCs: coluna de ações mais estreita */
+@media screen {
+  /* Ficha só com o ícone (o nome aparece ao passar o mouse). */
+  html body .app-shell .order-editcell .order-ficha-button { font-size: 0; gap: 0; width: 32px; min-width: 32px; padding: 0; justify-content: center; }
+  html body .app-shell .order-editcell .order-ficha-button svg { width: 15px; height: 15px; }
+  /* "ENTREGUE" desativado repetia a coluna Produção. */
+  html body .app-shell .order-editcell .order-delivered-inline.is-done { display: none; }
+}
+
+/* Telas de computador baixas: menu inteiro sem rolar */
+@media screen and (min-width: 901px) and (max-height: 760px) {
+  html body .app-shell .sidebar { padding-top: 8px; padding-bottom: 6px; }
+  html body .app-shell .sidebar .sidebar-brand { padding-bottom: 4px; }
+  html body .app-shell .sidebar .sidebar-brand .sidebar-logo { width: 32px; height: 32px; }
+  html body .app-shell .sidebar .sidebar-nav-group { margin-bottom: 0; gap: 0; }
+  html body .app-shell .sidebar .nav-label { margin: 3px 8px 0; font-size: 9px; line-height: 1.3; }
+  html body .app-shell .sidebar .nav-item { min-height: 26px; height: 26px; font-size: 12px; }
+  /* O estado da conexão continua visível na barra do topo. */
+  html body .app-shell .sidebar .sidebar-sync { display: none; }
+}
