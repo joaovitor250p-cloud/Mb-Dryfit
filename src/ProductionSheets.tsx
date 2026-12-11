@@ -457,7 +457,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
         <label>Valor por peça (R$) *<input inputMode="decimal" disabled={!selected} value={value} onChange={e=>setPriceOverride(v=>({...v,[priceId]:e.target.value}))} placeholder="Informe o valor"/></label>
        </div>
        {type&&!candidates.length&&<p className="sheet-price-warning">Nenhum costureiro cadastrado faz {type}. Confira as categorias em Oficinas e costureiros.</p>}
-       <div className="sheet-card-actions"><button type="button" className="primary-button" disabled={busy||!selected||!Number.isFinite(parsePrice(value))} onClick={()=>void assign(s)}><Send size={16}/>{busy?'Enviando...':'Confirmar distribuição'}</button>{canAddTailor&&<button type="button" className="outline-button" onClick={onAddTailor}>+ Adicionar costureiro</button>}</div>
+       <div className="sheet-card-actions"><button type="button" className="primary-button" disabled={busy||!selected||!Number.isFinite(parsePrice(value))} onClick={()=>void assign(s)}><Send size={16}/>{busy?'Enviando...':'Confirmar distribuição'}</button></div>
       </div>;
     })()}
     <div className="sheet-card-actions">{initialTab==='create'&&['enfesto','pending','assigned'].includes(s.status)&&canEdit&&(isAdmin||s.createdBy===user.uid)&&<button type="button" className="primary-button" onClick={()=>editEnfestoSheet(s)}>ALTERAR FICHA</button>}<button type="button" className="outline-button" onClick={()=>print({...s,assignedTailor:s.assignedTailor||''})}><Printer size={16}/> BAIXAR / IMPRIMIR FICHA PDF</button></div>
@@ -466,7 +466,6 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
   {historical.length>historyLimit&&<button type="button" className="outline-button sheet-show-more" onClick={()=>setHistoryLimit(n=>n+50)}>Mostrar mais 50 fichas ({historical.length-historyLimit} restantes)</button>}
  </section>}
  {tab==='distribution'&&canDistribute&&<section className="sheet-list sheet-distribution-view">
-  {canAddTailor&&<button type="button" className="outline-button" onClick={onAddTailor}>+ Adicionar costureiro</button>}
   <div className="sheet-view-head"><div><h2>Centro de Distribuição</h2><p>As fichas chegam automaticamente aqui após a confirmação do Enfesto. Abra a OC, escolha o costureiro e a data de envio: o sistema cria a OC em OCs e pagamentos ao confirmar, sem duplicar OCs já existentes.</p></div><span className="sheet-view-count">{pending.length} ficha(s) disponíveis</span></div>
   {lastAssigned&&<div className="sheet-dispatched-banner"><div><span className="sheet-dispatched-icon"><CheckCircle2 size={23}/></span><div><strong>Ficha enviada! OC {lastAssigned.oc} — {lastAssigned.assignedTailor}</strong><p>Envio em {lastAssigned.sentLabel}. Ficha em Costureiros e OC em OCs e pagamentos.</p></div></div><button type="button" className="primary-button" onClick={()=>print(lastAssigned)}><Printer size={17}/> BAIXAR / IMPRIMIR FICHA ENVIADA</button></div>}
   <div className="sheet-distribution-stats">
@@ -514,7 +513,6 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
       <label>Valor por peça (R$)<input inputMode="decimal" value={value} disabled={!selectedOffice} onChange={e=>setPriceOverride(v=>({...v,[priceId]:e.target.value}))} placeholder={selectedOffice?'Informe o valor':'Selecione o costureiro'}/></label>
      </div>
      {type&&!candidates.length&&<div className="sheet-price-warning">Nenhuma oficina compatível com {type}. Confira as categorias em Configurações → Oficinas e costureiros.</div>}
-     {canAddTailor&&<button className="outline-button" type="button" onClick={onAddTailor}>+ Cadastrar novo costureiro</button>}
      {selectedOffice&&!known&&<div className="sheet-price-warning">Verifique a REF {s.reference}. Para REF nova, informe o valor por peça antes de enviar.</div>}
      {selectedOffice&&<p className="dist-saved" role="status"><BookmarkCheck size={16}/><span><strong>{selectedOffice} fica marcado nesta ficha.</strong> Pode imprimir agora e só confirmar o envio quando quiser: a escolha continua aqui, mesmo se atualizar a página.</span></p>}
      {selectedOffice&&known&&<small className="sheet-price-note">Valor sugerido para {selectedOffice}: {Number.isFinite(parsePrice(suggested))?currency(parsePrice(suggested)):'A informar'}</small>}
