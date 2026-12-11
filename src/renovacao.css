@@ -318,3 +318,9 @@
   body .user-mini .user-meta strong { text-transform: none; }
   body .office-pix-text b { text-transform: uppercase; }
 }
+
+@media screen {
+  .request-dialog > * { flex: none; }
+  .request-dialog > img { max-height: 120px; }
+  .request-dialog .request-preview img { max-height: 120px; }
+}

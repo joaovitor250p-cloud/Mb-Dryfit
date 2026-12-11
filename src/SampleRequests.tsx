@@ -47,24 +47,75 @@ const OC_PREFIX = /^OC (\S+) · /;
 /** OCs que já têm pedido esperando, para não adicionar duas vezes. */
 export const requestedOcs = (items: SampleRequest[]) => items.filter(item => item.status === 'pending').map(item => item.title.match(OC_PREFIX)?.[1] || '').filter(Boolean);
 
+const load = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+  const image = new Image();
+  image.onload = () => resolve(image);
+  image.onerror = () => reject(Error('Não foi possível abrir a imagem.'));
+  image.src = src;
+});
+
+/** O pedido guarda uma imagem só: junta a enviada e a do modelo lado a lado, com legenda. */
+async function sideBySide(art: string, model: string) {
+  const parts = await Promise.all([load(art), load(model)]);
+  const labels = ['IMAGEM ENVIADA', 'MODELO DA AMOSTRA'];
+  for (const height of [760, 600, 460, 340]) {
+    const widths = parts.map(image => Math.round(image.width * height / image.height));
+    const gap = 12, bar = 44;
+    const canvas = document.createElement('canvas');
+    canvas.width = widths[0] + gap + widths[1]; canvas.height = height + bar;
+    const context = canvas.getContext('2d');
+    if (!context) break;
+    context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.font = 'bold 20px sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
+    let x = 0;
+    parts.forEach((image, index) => {
+      context.fillStyle = '#222'; context.fillText(labels[index], x + widths[index] / 2, bar / 2, widths[index] - 8);
+      context.drawImage(image, x, bar, widths[index], height);
+      x += widths[index] + gap;
+    });
+    for (const quality of [0.76, 0.6, 0.45]) {
+      const webp = canvas.toDataURL('image/webp', quality);
+      const encoded = webp.startsWith('data:image/webp;') ? webp : canvas.toDataURL('image/jpeg', quality);
+      if (encoded.length <= IMAGE_LIMIT) return encoded;
+    }
+  }
+  throw Error('A imagem ficou grande demais. Tente outra foto.');
+}
+
 export function AddSampleDialog({ db, user, sample, onClose }: { db: Firestore; user: User; sample: PickedSample; onClose: () => void }) {
   const [note, setNote] = useState('');
+  const [art, setArt] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const choose = async (file?: File) => {
+    if (!file) return;
+    setBusy(true); setMessage('');
+    try { setArt(await optimizePhoto(file, IMAGE_LIMIT, 1100)); }
+    catch (reason: any) { setMessage(reason?.message || 'Não foi possível abrir essa foto.'); }
+    finally { setBusy(false); }
+  };
   const add = async () => {
     setBusy(true); setMessage('');
     try {
       const description = [`REF ${sample.reference || 'sem código'}`, note.trim()].filter(Boolean).join('\n');
-      const photo = sample.imageData?.startsWith('data:image/') ? sample.imageData : '';
+      const model = sample.imageData?.startsWith('data:image/') ? sample.imageData : '';
+      const photo = art && model ? await sideBySide(art, model) : art || model;
       await create(db, user, `OC ${sample.oc} · ${sample.name}`.slice(0, 120), description, photo);
       onClose();
-    } catch (reason) { setMessage(failure(reason)); setBusy(false); }
+    } catch (reason: any) { setMessage(reason?.code ? failure(reason) : reason?.message || failure(reason)); setBusy(false); }
   };
   return createPortal(<div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="modal request-dialog" role="dialog" aria-modal="true" aria-labelledby="add-sample-title">
       <h2 id="add-sample-title">Adicionar para fazer</h2>
       <p><strong>{sample.name}</strong> · OC {sample.oc} · REF {sample.reference || 'sem código'}</p>
       {sample.imageData && <img src={sample.imageData} alt={`Foto de ${sample.name}`} />}
+      <div className="request-image">
+        {art
+          ? <div className="request-preview"><img src={art} alt="Imagem anexada" /><button type="button" className="outline-button" onClick={() => setArt('')}><X size={15} /> Tirar imagem</button></div>
+          : <label className="request-drop"><ImagePlus size={24} /><strong>Anexar sua imagem</strong><span>Arte, estampa ou foto de como quer</span>
+              <input type="file" accept="image/*" onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
+            </label>}
+      </div>
       <label>Observação <small>opcional</small>
         <textarea rows={3} maxLength={1800} value={note} onChange={event => setNote(event.target.value)} placeholder="Cor, tamanho, o que mudar..." />
       </label>
@@ -75,55 +126,6 @@ export function AddSampleDialog({ db, user, sample, onClose }: { db: Firestore; 
       </div>
     </section>
   </div>, document.body);
-}
-
-type SendProps = { db: Firestore; user: User; onSent: () => void };
-
-export function SendSampleRequest({ db, user, onSent }: SendProps) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [imageData, setImageData] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const choose = async (file?: File) => {
-    if (!file) return;
-    setBusy(true); setMessage('');
-    try { setImageData(await optimizePhoto(file, IMAGE_LIMIT, 1100)); }
-    catch (reason: any) { setMessage(reason?.message || 'Não foi possível abrir essa foto.'); }
-    finally { setBusy(false); }
-  };
-
-  const send = async () => {
-    if (!description.trim() && !imageData) { setMessage('Escreva o modelo ou anexe uma imagem.'); return; }
-    setBusy(true); setMessage('');
-    try {
-      await create(db, user, title.trim() || description.trim().split('\n')[0].slice(0, 60) || 'Modelo por imagem', description.trim(), imageData);
-      setTitle(''); setDescription(''); setImageData(''); onSent();
-    } catch (reason) { setMessage(failure(reason)); }
-    finally { setBusy(false); }
-  };
-
-  return <section className="request-page">
-    <header className="request-head"><h1>Enviar modelo para amostra</h1><p>Descreva por escrito, anexe uma imagem ou faça os dois.</p></header>
-    <form className="request-form" onSubmit={event => { event.preventDefault(); void send(); }}>
-      <label>Nome do modelo <small>opcional</small>
-        <input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Regata com recorte lateral" />
-      </label>
-      <label>Descrição
-        <textarea value={description} maxLength={2000} rows={5} onChange={event => setDescription(event.target.value)} placeholder="Tecido, cores, tamanho, detalhes de costura..." />
-      </label>
-      <div className="request-image">
-        {imageData
-          ? <div className="request-preview"><img src={imageData} alt="Imagem anexada" /><button type="button" className="outline-button" onClick={() => setImageData('')}><X size={15} /> Tirar imagem</button></div>
-          : <label className="request-drop"><ImagePlus size={26} /><strong>Anexar imagem</strong><span>Galeria ou câmera</span>
-              <input type="file" accept="image/*" onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
-            </label>}
-      </div>
-      {message && <div className="production-alert" role="alert">{message}</div>}
-      <button className="primary-button request-submit" disabled={busy}><Send size={17} /> {busy ? 'Aguarde...' : 'Enviar para amostra'}</button>
-    </form>
-  </section>;
 }
 
 type ListProps = { db: Firestore; user: User; items: SampleRequest[]; loading: boolean; error: string; canEdit: boolean; isAdmin: boolean };
@@ -176,7 +178,7 @@ export function SampleRequestQueue({ db, user, items, loading, error, canEdit, i
     <header className="request-head"><h1>A fazer</h1><p>Toque em um pedido para abrir. Os mais antigos aparecem primeiro.</p></header>
     {(error || message) && <div className="production-alert" role="alert">{error || message}</div>}
     {loading ? <div className="empty-state">Carregando...</div>
-      : !error && !pending.length ? <div className="request-empty"><Inbox size={30} /><strong>Nenhuma amostra para fazer</strong><span>Escolha um modelo abaixo ou use Enviar modelo.</span></div>
+      : !error && !pending.length ? <div className="request-empty"><Inbox size={30} /><strong>Nenhuma amostra para fazer</strong><span>Escolha um modelo abaixo.</span></div>
       : <div className="request-list">{pending.map(card)}</div>}
     {done.length > 0 && <div className="request-history">
       <button type="button" className="outline-button" aria-expanded={showDone} onClick={() => setShowDone(value => !value)}><CheckCircle2 size={16} /> {showDone ? 'Esconder prontas' : `Ver prontas (${done.length})`}</button>
