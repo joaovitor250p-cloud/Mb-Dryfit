@@ -22,7 +22,7 @@ export default function SheetPrint({sheet}:{sheet:PrintableSheet}) {
   const total=filled.reduce((sum,row)=>sum+sizes.reduce((n,key)=>n+quantity(row[key]),0),0);
   return <div className="sheet-print-only"><div className="sheet-paper sheet-paper-a4">
     <div className="sheet-top">
-      <div><div className="sheet-field"><strong>CLIENTE:</strong><span>{sheet.client?.trim()||'MB'}</span></div><div className="sheet-field"><strong>Modelo:</strong><span>{sheet.model}</span></div><div className="sheet-field sheet-ref-line"><strong>REF:</strong><span className="sheet-ref-row"><span>{sheet.reference}</span>{sheet.piecePrice&&<span className="sheet-price-badge"><small>Valor por peça</small><b>{sheet.piecePrice}</b></span>}</span></div><div className="sheet-field"><strong>Tipo de roupa:</strong><span>{sheet.pieceType||''}</span></div></div>
+      <div><div className="sheet-field"><strong>CLIENTE:</strong><span>{sheet.client?.trim()||'MB'}</span></div><div className="sheet-field"><strong>Modelo:</strong><span>{sheet.model}</span></div><div className="sheet-field sheet-ref-line"><strong>REF:</strong><span>{sheet.reference}</span>{sheet.piecePrice&&<div className="sheet-ref-price-box"><strong>Valor por peça:</strong><span>{sheet.piecePrice}</span></div>}</div><div className="sheet-field"><strong>Tipo de roupa:</strong><span>{sheet.pieceType||''}</span></div></div>
       <div><div className="sheet-field"><strong>Composição</strong><span>{sheet.composition}</span></div><div className="sheet-field"><strong>Tecido:</strong><span>{sheet.fabric||''}</span></div></div>
     </div>
     <div className="sheet-middle">

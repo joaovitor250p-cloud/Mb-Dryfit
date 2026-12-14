@@ -450,17 +450,8 @@
 .sheet-ref-price label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
 .sheet-ref-price input { min-height: 38px; border-radius: 8px; border: 1px solid #c9a86a; padding: 0 10px; background: #fff; color: #111; font: inherit; }
 .sheet-ref-price small { display: block; margin-top: 6px; }
-
-/* Valor por peça ao lado da REF (ficha impressa) */
-.sheet-print-only .sheet-ref-row { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
-.sheet-print-only .sheet-price-badge { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.1; padding: 3px 10px; border: 1.5px solid #111; border-radius: 8px; background: #f1f1f1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.sheet-print-only .sheet-price-badge small { font-size: 8px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #333 !important; }
-.sheet-print-only .sheet-price-badge b { font-size: 15px; font-weight: 900; color: #111 !important; }
-
-/* Na folha A4 a linha da REF é baixa (32 mm para 4 campos): o valor fica em UMA linha, sem aumentar a altura. */
-@media print {
-  .sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-ref-line > span.sheet-ref-row { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; gap: 3mm !important; margin: 0 !important; }
-  .sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-ref-line .sheet-ref-row > span.sheet-price-badge { display: inline-flex !important; flex-direction: row !important; align-items: baseline !important; gap: 1.5mm !important; padding: 0 1.5mm !important; margin: 0 !important; border: 0.3mm solid #111 !important; border-radius: 1.2mm !important; background: #eee !important; line-height: 1.15 !important; white-space: nowrap !important; }
-  .sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-ref-line .sheet-ref-row > span.sheet-price-badge small { display: inline !important; font-size: 6.5px !important; letter-spacing: .03em; }
-  .sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-ref-line .sheet-ref-row > span.sheet-price-badge b { display: inline !important; font-size: 10px !important; }
-}
+/* Valor por peça: mesmo estilo dos outros campos da ficha, no canto direito da linha da REF. */
+.sheet-print-only .sheet-ref-line { position: relative; }
+.sheet-print-only .sheet-ref-line .sheet-ref-price-box { position: absolute; right: 1mm; top: 1mm; bottom: 1mm; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.sheet-print-only .sheet-ref-line .sheet-ref-price-box strong { margin: 0; }
+.sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-ref-line .sheet-ref-price-box > span { font-size: 14px !important; font-weight: 700 !important; line-height: 1.08 !important; color: #b00000 !important; }
