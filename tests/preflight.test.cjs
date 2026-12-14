@@ -147,10 +147,19 @@ test('edições usam modais sobrepostos à aplicação e interrupção de consul
     assert.match(source(`src/${file}`),/createPortal\(/,file);
     assert.match(source(`src/${file}`),/pageActive/,file);
   }
-  for(const file of ['ExpensesPage.tsx','ProductionSheets.tsx','CutOrders.tsx','WorkshopsPage.tsx','ReferencePrices.tsx','InfoPage.tsx']){
+  for(const file of ['ExpensesPage.tsx','CutOrders.tsx','WorkshopsPage.tsx','ReferencePrices.tsx','InfoPage.tsx']){
     assert.match(source(`src/${file}`),/onSnapshot\(/,file);
     assert.match(source(`src/${file}`),/(if\s*\(!pageActive\)|if\s*\(!active\|\|)/,file);
   }
+});
+
+test('fichas, enfesto e OCs ouvem o Firebase ao vivo, mesmo em segundo plano',()=>{
+  const sheets=source('src/ProductionSheets.tsx'),enfesto=source('src/EnfestoPage.tsx'),orders=source('src/CutOrders.tsx'),app=source('src/App.tsx');
+  assert.match(sheets,/onSnapshot\(collection\(db,'production_sheets'\)/);
+  assert.doesNotMatch(sheets,/if\(!active\|\|\(!canEdit/);
+  assert.doesNotMatch(enfesto,/if\(!active\)return;\s*const unsubscribe/);
+  assert.match(orders,/useEffect\(\(\)=>\{return onSnapshot\(collection\(db,'cut_orders'\)/);
+  assert.match(app,/'orders','sheets','sheet_distribution','enfesto'/);
 });
 
 test('exclusão de gastos é visível e segue a permissão do Firestore',()=>{

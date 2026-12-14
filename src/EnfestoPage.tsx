@@ -88,7 +88,7 @@ export default function EnfestoPage({db,user,companyId,canEdit,catalogModels,isA
  const [error,setError]=useState(''),[success,setSuccess]=useState('');
  const [confirmFinish,setConfirmFinish]=useState<{sheetId:string;oc:string;noStock:boolean}|null>(null);
  useEffect(()=>{
-  if(!active)return;
+  // Ao vivo, mesmo com a tela em segundo plano: a ficha enviada aparece na hora para quem faz o enfesto.
   const unsubscribe=[
    onSnapshot(collection(db,'production_sheets'),snapshot=>{
     const next=snapshot.docs.map(x=>({...(x.data() as Omit<Sheet,'id'>),id:x.id}));
@@ -119,7 +119,7 @@ export default function EnfestoPage({db,user,companyId,canEdit,catalogModels,isA
    },e=>setError('Não foi possível consultar o estoque: '+safeProviderMessage(e)))
   ];
   return()=>unsubscribe.forEach(stop=>stop());
- },[db,companyId,active,user.uid]);
+ },[db,companyId,user.uid]);
  const waiting=useMemo(()=>sheets.filter(x=>x.status==='enfesto').sort(ocOrder),[sheets]);
  const completed=useMemo(()=>sheets.filter(x=>!!x.enfestoCompletedAt&&x.status!=='enfesto').sort(ocOrder),[sheets]);
  const filtered=(section==='waiting'?waiting:completed).filter(x=>!search||normalizeSearch([x.oc,x.model,x.reference,x.fabric||''].join(' ')).includes(normalizeSearch(search)));

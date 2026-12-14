@@ -155,9 +155,10 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  };
  useEffect(()=>{if(!printSheet||!active)return;const previousTitle=document.title;document.title=`Ficha_OC_${(printSheet.oc||'sem_numero').replace(/[^a-zA-Z0-9_-]/g,'_')}`;const timeout=window.setTimeout(()=>window.print(),350);return()=>{window.clearTimeout(timeout);document.title=previousTitle};},[printSheet,active]);
  useEffect(()=>{const clear=()=>setPrintSheet(null);window.addEventListener('afterprint',clear);return()=>window.removeEventListener('afterprint',clear);},[]);
- useEffect(()=>{if(!active||(!canEdit && !canDistribute))return;return onSnapshot(collection(db,'production_sheets'),snap=>setSheets(snap.docs.map(d=>({...(d.data() as Omit<Sheet,'id'>),id:d.id,assignedTailor:canonicalWorkshopName(d.data().assignedTailor)}))),e=>setError(safeProviderMessage(e)));},[db,active,canEdit,canDistribute]);
+ // Ao vivo: as fichas e OCs continuam sendo atualizadas mesmo quando esta tela está em segundo plano.
+ useEffect(()=>{if(!canEdit && !canDistribute)return;return onSnapshot(collection(db,'production_sheets'),snap=>setSheets(snap.docs.map(d=>({...(d.data() as Omit<Sheet,'id'>),id:d.id,assignedTailor:canonicalWorkshopName(d.data().assignedTailor)}))),e=>setError(safeProviderMessage(e)));},[db,canEdit,canDistribute]);
  useEffect(()=>{
-   if(!active||!canViewOrders){setOrderStatusesReady(false);return;}
+   if(!canViewOrders){setOrderStatusesReady(false);return;}
   return onSnapshot(collection(db,'cut_orders'),snapshot=>{
    setOrderOcs(snapshot.docs.map(item=>String(item.data().oc||'')));
    setOrderStatuses(Object.fromEntries(snapshot.docs.map(item=>[item.id,String(item.data().status||'').trim().toUpperCase()])));
@@ -166,10 +167,10 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
     setDeliveredTotals({orders:delivered.length,pieces:delivered.reduce((total,item)=>{const value=Number(item.data().qty);return total+(Number.isSafeInteger(value)&&value>0?value:0);},0)});
     setOrderStatusesReady(true);
    },e=>{setOrderStatusesReady(false);setError('Não foi possível conferir o andamento das OCs: '+safeProviderMessage(e));});
- },[db,active,canViewOrders]);
+ },[db,canViewOrders]);
  // Quem cria fichas também precisa ver os preços por REF (para avisar quando a REF é nova).
- useEffect(()=>{if(!active||(!canDistribute&&!canEdit))return;return onSnapshot(collection(db,'reference_prices'),snap=>{setPrices(snap.docs.map(x=>x.data() as {reference:string;type:string;price:string}));setPricesLoaded(true)},e=>{if(canDistribute)setError(safeProviderMessage(e))});},[db,active,canDistribute,canEdit]);
- useEffect(()=>{if(!active||!canDistribute)return;return onSnapshot(collection(db,'workshops'),snap=>setWorkshops(snap.docs.map(x=>x.data() as {name:string;types:string[];specialPrices:{reference:string;type:string;price:string}[]})),e=>setError(safeProviderMessage(e)));},[db,active,canDistribute]);
+ useEffect(()=>{if(!canDistribute&&!canEdit)return;return onSnapshot(collection(db,'reference_prices'),snap=>{setPrices(snap.docs.map(x=>x.data() as {reference:string;type:string;price:string}));setPricesLoaded(true)},e=>{if(canDistribute)setError(safeProviderMessage(e))});},[db,canDistribute,canEdit]);
+ useEffect(()=>{if(!canDistribute)return;return onSnapshot(collection(db,'workshops'),snap=>setWorkshops(snap.docs.map(x=>x.data() as {name:string;types:string[];specialPrices:{reference:string;type:string;price:string}[]})),e=>setError(safeProviderMessage(e)));},[db,canDistribute]);
  // Guarda as escolhas; some com as de fichas que já foram enviadas ou não existem mais.
  useEffect(()=>{
   try{
