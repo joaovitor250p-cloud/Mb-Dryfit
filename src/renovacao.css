@@ -450,3 +450,9 @@
 .sheet-ref-price label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
 .sheet-ref-price input { min-height: 38px; border-radius: 8px; border: 1px solid #c9a86a; padding: 0 10px; background: #fff; color: #111; font: inherit; }
 .sheet-ref-price small { display: block; margin-top: 6px; }
+
+/* Valor por peça ao lado da REF (ficha impressa) */
+.sheet-print-only .sheet-ref-row { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+.sheet-print-only .sheet-price-badge { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.1; padding: 3px 10px; border: 1.5px solid #111; border-radius: 8px; background: #f1f1f1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet-print-only .sheet-price-badge small { font-size: 8px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #333 !important; }
+.sheet-print-only .sheet-price-badge b { font-size: 15px; font-weight: 900; color: #111 !important; }
