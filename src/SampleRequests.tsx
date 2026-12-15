@@ -6,6 +6,8 @@ import { CheckCircle2, ChevronDown, ImagePlus, Inbox, RotateCcw, Send, Trash2, X
 import PhotoLightbox from './PhotoLightbox';
 import { optimizePhoto } from './lib/photos';
 import { PageActiveContext } from './lib/pageMemory';
+import { suggestionModels } from './lib/suggestionPhotos';
+import type { Model } from './lib/catalog';
 import { logActivity } from './lib/activityLog';
 
 const COLLECTION = 'sample_requests';
@@ -55,10 +57,32 @@ const load = (src: string) => new Promise<HTMLImageElement>((resolve, reject) =>
   image.src = src;
 });
 
+/** Foto do catálogo (data: ou link) vira uma imagem pequena o bastante para o pedido. */
+async function imageToData(source: string) {
+  let url = source, temporary = '';
+  if (!source.startsWith('data:')) { url = temporary = URL.createObjectURL(await (await fetch(source)).blob()); }
+  try {
+    const image = await load(url);
+    const scale = Math.min(1, 1100 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw Error('Não foi possível usar a foto dessa sugestão.');
+    context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.8, 0.65, 0.5, 0.35]) {
+      const webp = canvas.toDataURL('image/webp', quality);
+      const encoded = webp.startsWith('data:image/webp;') ? webp : canvas.toDataURL('image/jpeg', quality);
+      if (encoded.length <= IMAGE_LIMIT) return encoded;
+    }
+    throw Error('A foto dessa sugestão ficou grande demais.');
+  } finally { if (temporary) URL.revokeObjectURL(temporary); }
+}
+
 /** O pedido guarda uma imagem só: junta a enviada e a do modelo lado a lado, com legenda. */
-async function sideBySide(art: string, model: string) {
+async function sideBySide(art: string, model: string, replenishment = false) {
   const parts = await Promise.all([load(art), load(model)]);
-  const labels = ['IMAGEM ENVIADA', 'MODELO DA AMOSTRA'];
+  const labels = [replenishment ? 'REPOSIÇÃO' : 'IMAGEM ENVIADA', 'MODELO DA AMOSTRA'];
   for (const height of [760, 600, 460, 340]) {
     const widths = parts.map(image => Math.round(image.width * height / image.height));
     const gap = 12, bar = 44;
@@ -83,26 +107,38 @@ async function sideBySide(art: string, model: string) {
   throw Error('A imagem ficou grande demais. Tente outra foto.');
 }
 
-export function AddSampleDialog({ db, user, sample, onClose }: { db: Firestore; user: User; sample: PickedSample; onClose: () => void }) {
+export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Firestore; user: User; sample: PickedSample; models: Model[]; onClose: () => void }) {
   const [note, setNote] = useState('');
   const [art, setArt] = useState('');
+  // Reposição: o modelo do catálogo escolhido nas sugestões. Vazio = pedido normal (modelo novo ou escrito).
+  const [replenish, setReplenish] = useState<Model | null>(null);
+  const suggestions = suggestionModels(sample.reference, models).filter(item => item.imageData || item.fallbackImageData);
+  const pickSuggestion = async (item: Model) => {
+    setBusy(true); setMessage('');
+    try {
+      const source = item.imageData || item.fallbackImageData || '';
+      setArt(await imageToData(source));
+      setReplenish(item);
+    } catch (reason: any) { setMessage(reason?.message || 'Não foi possível usar a foto dessa sugestão.'); }
+    finally { setBusy(false); }
+  };
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const choose = async (file?: File) => {
     if (!file) return;
     setBusy(true); setMessage('');
-    try { setArt(await optimizePhoto(file, IMAGE_LIMIT, 1100)); }
+    try { setArt(await optimizePhoto(file, IMAGE_LIMIT, 1100)); setReplenish(null); }
     catch (reason: any) { setMessage(reason?.message || 'Não foi possível abrir essa foto.'); }
     finally { setBusy(false); }
   };
   const add = async () => {
     setBusy(true); setMessage('');
     try {
-      const description = [`REF ${sample.reference || 'sem código'}`, note.trim()].filter(Boolean).join('\n');
+      const description = [`REF ${sample.reference || 'sem código'}`, replenish ? `REPOSIÇÃO de ${replenish.name}` : '', note.trim()].filter(Boolean).join('\n');
       const model = sample.imageData?.startsWith('data:image/') ? sample.imageData : '';
-      const photo = art && model ? await sideBySide(art, model) : art || model;
-      await create(db, user, `OC ${sample.oc} · ${sample.name}`.slice(0, 120), description, photo);
-      void logActivity(db, user, { action: 'pedido_amostra_criado', label: `OC ${sample.oc} · ${sample.name}`, summary: `Adicionou em A fazer a amostra da OC ${sample.oc} (${sample.name}, REF ${sample.reference || 'sem código'})${note.trim() ? ` com a observação: ${note.trim()}` : ''}${art ? '. Com imagem anexada' : ''}.`, after: { oc: sample.oc, ref: sample.reference, observacao: note.trim(), comImagem: !!art } });
+      const photo = art && model ? await sideBySide(art, model, !!replenish) : art || model;
+      await create(db, user, (replenish ? `OC ${sample.oc} · REPOSIÇÃO · ${sample.name}` : `OC ${sample.oc} · ${sample.name}`).slice(0, 120), description, photo);
+      void logActivity(db, user, { action: 'pedido_amostra_criado', label: `OC ${sample.oc} · ${sample.name}`, summary: `${replenish ? 'Adicionou em A fazer a REPOSIÇÃO' : 'Adicionou em A fazer a amostra'} da OC ${sample.oc} (${sample.name}, REF ${sample.reference || 'sem código'})${note.trim() ? ` com a observação: ${note.trim()}` : ''}${art ? '. Com imagem anexada' : ''}.`, after: { oc: sample.oc, ref: sample.reference, observacao: note.trim(), comImagem: !!art } });
       onClose();
     } catch (reason: any) { setMessage(reason?.code ? failure(reason) : reason?.message || failure(reason)); setBusy(false); }
   };
@@ -111,9 +147,15 @@ export function AddSampleDialog({ db, user, sample, onClose }: { db: Firestore; 
       <h2 id="add-sample-title">Adicionar para fazer</h2>
       <p><strong>{sample.name}</strong> · OC {sample.oc} · REF {sample.reference || 'sem código'}</p>
       {sample.imageData && <img src={sample.imageData} alt={`Foto de ${sample.name}`} />}
+      {suggestions.length > 0 && <section className="request-suggestions">
+        <h3>Sugestão de reposição</h3>
+        <p>Modelos do catálogo com a mesma REF. Toque em um para anexar a foto dele como reposição.</p>
+        <div className="request-suggestion-list">{suggestions.map(item => <button type="button" key={item.id} disabled={busy} className={`request-suggestion ${replenish?.id === item.id ? 'selected' : ''}`} onClick={() => void pickSuggestion(item)}><img src={item.imageData || item.fallbackImageData} alt={`Modelo ${item.name}`} loading="lazy" /><span>{item.name}</span></button>)}</div>
+      </section>}
+      {replenish && <div className="request-replenish-tag">Este pedido será salvo como <strong>REPOSIÇÃO</strong> de {replenish.name}.</div>}
       <div className="request-image">
         {art
-          ? <div className="request-preview"><img src={art} alt="Imagem anexada" /><button type="button" className="outline-button" onClick={() => setArt('')}><X size={15} /> Tirar imagem</button></div>
+          ? <div className="request-preview"><img src={art} alt="Imagem anexada" /><button type="button" className="outline-button" onClick={() => { setArt(''); setReplenish(null); }}><X size={15} /> Tirar imagem</button></div>
           : <label className="request-drop"><ImagePlus size={24} /><strong>Anexar sua imagem</strong><span>Arte, estampa ou foto de como quer</span>
               <input type="file" accept="image/*" onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
             </label>}
