@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from 'firebase/auth';
 import { collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, deleteDoc, type Firestore } from 'firebase/firestore';
-import { CheckCircle2, ChevronDown, ImagePlus, Inbox, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ImagePlus, Inbox, RotateCcw, Send, Trash2, X, ZoomIn } from 'lucide-react';
 import PhotoLightbox from './PhotoLightbox';
 import { optimizePhoto } from './lib/photos';
 import { PageActiveContext } from './lib/pageMemory';
@@ -47,6 +47,16 @@ const create = (db: Firestore, user: User, title: string, description: string, i
 
 export type PickedSample = { oc: string; name: string; reference: string; imageData: string };
 const OC_PREFIX = /^OC (\S+) · /;
+/** A foto do modelo de reposição fica como link na descrição (linha "FOTO https://...") e não conta como observação. */
+const splitDescription = (description: string) => {
+  const photo: string[] = [];
+  const lines = (description || '').split('\n').filter(line => {
+    const link = line.match(/^FOTO (https:\/\/\S+)$/)?.[1];
+    if (link) { photo.push(link); return false; }
+    return true;
+  });
+  return { text: lines.join('\n'), replenishPhoto: photo[0] || '' };
+};
 /** OCs que já têm pedido esperando, para não adicionar duas vezes. */
 export const requestedOcs = (items: SampleRequest[]) => items.filter(item => item.status === 'pending').map(item => item.title.match(OC_PREFIX)?.[1] || '').filter(Boolean);
 
@@ -112,12 +122,16 @@ export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Fir
   const [art, setArt] = useState('');
   // Reposição: o modelo do catálogo escolhido nas sugestões. Vazio = pedido normal (modelo novo ou escrito).
   const [replenish, setReplenish] = useState<Model | null>(null);
+  const [zoomSource, setZoomSource] = useState('');
+  const sourceOf = (item: Model | null) => (item?.imageData || item?.fallbackImageData || '');
   const suggestions = suggestionModels(sample.reference, models).filter(item => item.imageData || item.fallbackImageData);
   const pickSuggestion = async (item: Model) => {
     setBusy(true); setMessage('');
     try {
-      const source = item.imageData || item.fallbackImageData || '';
-      setArt(await imageToData(source));
+      const source = sourceOf(item);
+      // Fotos do catálogo ficam num endereço de outro site: não dá para copiá-las, então vão como link.
+      // Só as fotos pequenas guardadas dentro do sistema (data:) são copiadas para o pedido.
+      setArt(source.startsWith('data:') ? await imageToData(source) : '');
       setReplenish(item);
     } catch (reason: any) { setMessage(reason?.message || 'Não foi possível usar a foto dessa sugestão.'); }
     finally { setBusy(false); }
@@ -134,7 +148,8 @@ export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Fir
   const add = async () => {
     setBusy(true); setMessage('');
     try {
-      const description = [`REF ${sample.reference || 'sem código'}`, replenish ? `REPOSIÇÃO de ${replenish.name}` : '', note.trim()].filter(Boolean).join('\n');
+      const link = sourceOf(replenish).startsWith('https://') ? sourceOf(replenish) : '';
+      const description = [`REF ${sample.reference || 'sem código'}`, replenish ? `REPOSIÇÃO de ${replenish.name}` : '', link ? `FOTO ${link}` : '', note.trim()].filter(Boolean).join('\n');
       const model = sample.imageData?.startsWith('data:image/') ? sample.imageData : '';
       const photo = art && model ? await sideBySide(art, model, !!replenish) : art || model;
       await create(db, user, (replenish ? `OC ${sample.oc} · REPOSIÇÃO · ${sample.name}` : `OC ${sample.oc} · ${sample.name}`).slice(0, 120), description, photo);
@@ -149,12 +164,14 @@ export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Fir
       {sample.imageData && <img src={sample.imageData} alt={`Foto de ${sample.name}`} />}
       {suggestions.length > 0 && <section className="request-suggestions">
         <h3>Sugestão de reposição</h3>
-        <p>Modelos do catálogo com a mesma REF. Toque em um para anexar a foto dele como reposição.</p>
-        <div className="request-suggestion-list">{suggestions.map(item => <button type="button" key={item.id} disabled={busy} className={`request-suggestion ${replenish?.id === item.id ? 'selected' : ''}`} onClick={() => void pickSuggestion(item)}><img src={item.imageData || item.fallbackImageData} alt={`Modelo ${item.name}`} loading="lazy" /><span>{item.name}</span></button>)}</div>
+        <p>Modelos do catálogo com a mesma REF. Toque no nome para escolher como reposição, ou em “Ver foto” para ampliar.</p>
+        <div className="request-suggestion-list">{suggestions.map(item => <div key={item.id} className={`request-suggestion ${replenish?.id === item.id ? 'selected' : ''}`}><button type="button" className="request-suggestion-pick" disabled={busy} onClick={() => void pickSuggestion(item)}><img src={sourceOf(item)} alt={`Modelo ${item.name}`} loading="lazy" /><span>{item.name}</span></button><button type="button" className="request-suggestion-zoom" onClick={() => setZoomSource(sourceOf(item))}><ZoomIn size={13} /> Ver foto</button></div>)}</div>
       </section>}
       {replenish && <div className="request-replenish-tag">Este pedido será salvo como <strong>REPOSIÇÃO</strong> de {replenish.name}.</div>}
       <div className="request-image">
-        {art
+        {replenish
+          ? <div className="request-preview"><button type="button" className="request-preview-zoom" onClick={() => setZoomSource(sourceOf(replenish))} aria-label="Ampliar o modelo de reposição"><img src={sourceOf(replenish)} alt={`Reposição: ${replenish.name}`} /></button><button type="button" className="outline-button" onClick={() => { setArt(''); setReplenish(null); }}><X size={15} /> Tirar reposição</button></div>
+          : art
           ? <div className="request-preview"><img src={art} alt="Imagem anexada" /><button type="button" className="outline-button" onClick={() => { setArt(''); setReplenish(null); }}><X size={15} /> Tirar imagem</button></div>
           : <label className="request-drop"><ImagePlus size={24} /><strong>Anexar sua imagem</strong><span>Arte, estampa ou foto de como quer</span>
               <input type="file" accept="image/*" onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
@@ -164,6 +181,7 @@ export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Fir
         <textarea rows={3} maxLength={1800} value={note} onChange={event => setNote(event.target.value)} placeholder="Cor, tamanho, o que mudar..." />
       </label>
       {message && <div className="production-alert" role="alert">{message}</div>}
+      {zoomSource && <PhotoLightbox src={zoomSource} title={replenish ? `Reposição: ${replenish.name}` : 'Modelo do catálogo'} detail={`REF ${sample.reference || 'sem código'}`} onClose={() => setZoomSource('')} />}
       <div className="request-actions">
         <button type="button" className="primary-button request-ready" disabled={busy} onClick={() => void add()}><Send size={17} /> {busy ? 'Aguarde...' : 'Adicionar'}</button>
         <button type="button" className="outline-button" onClick={onClose}>Cancelar</button>
@@ -176,11 +194,12 @@ export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Fir
 export const madeSamples = (items: SampleRequest[]) => items.filter(item => item.status === 'done')
   .sort((a, b) => millis(b.completedAt) - millis(a.completedAt))
   .map(item => {
-    const lines = item.description.split('\n');
+    const split = splitDescription(item.description);
+    const lines = split.text.split('\n');
     const reference = lines[0]?.startsWith('REF ') ? lines.shift()!.slice(4) : '';
     return {
       id: item.id, oc: item.title.match(OC_PREFIX)?.[1] || '', name: item.title.replace(OC_PREFIX, ''),
-      reference, note: lines.join('\n').trim(), imageData: item.imageData, completed: when(item.completedAt),
+      reference, note: lines.join('\n').trim(), imageData: item.imageData, replenishPhoto: split.replenishPhoto, completed: when(item.completedAt),
     };
   });
 export type MadeSample = ReturnType<typeof madeSamples>[number];
@@ -197,8 +216,8 @@ export function MadeSampleCard({ db, user, sample, canReopen, onOpen }: { db: Fi
   };
   return <article className="production-card made-sample-card">
     <div className="production-photo">
-      {sample.imageData
-        ? <button type="button" className="made-sample-photo" onClick={onOpen} aria-label={`Ampliar foto de ${sample.name}`}><img src={sample.imageData} alt={`Foto de ${sample.name}`} loading="lazy" decoding="async" /></button>
+      {(sample.replenishPhoto || sample.imageData)
+        ? <button type="button" className="made-sample-photo" onClick={onOpen} aria-label={`Ampliar foto de ${sample.name}`}><img src={sample.replenishPhoto || sample.imageData} alt={`Foto de ${sample.name}`} loading="lazy" decoding="async" /></button>
         : <div className="model-photo-placeholder"><ImagePlus size={28} /><span>Sem foto</span></div>}
       <span className="production-status done">PRONTO</span>
     </div>
@@ -224,7 +243,7 @@ export function SampleRequestQueue({ db, user, items, loading, error, canEdit, i
   const [showDone, setShowDone] = useState(false);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
-  const [photo, setPhoto] = useState<SampleRequest | null>(null);
+  const [photo, setPhoto] = useState<{ title: string; images: string[] } | null>(null);
 
   const pending = items.filter(item => item.status === 'pending').sort((a, b) => millis(a.createdAt) - millis(b.createdAt));
   const done = items.filter(item => item.status === 'done').sort((a, b) => millis(b.completedAt) - millis(a.completedAt));
@@ -247,15 +266,18 @@ export function SampleRequestQueue({ db, user, items, loading, error, canEdit, i
 
   const card = (item: SampleRequest) => {
     const expanded = open === item.id;
+    const { text, replenishPhoto } = splitDescription(item.description);
+    const gallery = [replenishPhoto, item.imageData].filter(Boolean);
     return <article key={item.id} className={`request-card${expanded ? ' open' : ''}${item.status === 'done' ? ' done' : ''}`}>
       <button type="button" className="request-summary" aria-expanded={expanded} onClick={() => setOpen(expanded ? '' : item.id)}>
-        {item.imageData ? <img src={item.imageData} alt="" /> : <span className="request-noimage">Aa</span>}
-        <span><strong>{item.title}</strong><small>{item.status === 'done' ? `Pronta em ${when(item.completedAt)}` : `Enviada em ${when(item.createdAt)}`}{item.imageData ? ' · com imagem' : ''}</small></span>
+        {(replenishPhoto || item.imageData) ? <img src={replenishPhoto || item.imageData} alt="" /> : <span className="request-noimage">Aa</span>}
+        <span><strong>{item.title}</strong><small>{item.status === 'done' ? `Pronta em ${when(item.completedAt)}` : `Enviada em ${when(item.createdAt)}`}{gallery.length ? ' · com imagem' : ''}</small></span>
         <ChevronDown size={20} />
       </button>
       {expanded && <div className="request-body">
-        {item.description && <p>{item.description}</p>}
-        {item.imageData && <button type="button" className="request-photo" onClick={() => setPhoto(item)}><img src={item.imageData} alt={`Imagem de ${item.title}`} /></button>}
+        {text && <p>{text}</p>}
+        {replenishPhoto && <button type="button" className="request-photo" onClick={() => setPhoto({ title: item.title, images: gallery })}><img src={replenishPhoto} alt={`Modelo de reposição de ${item.title}`} /><small>Modelo de reposição — toque para ampliar</small></button>}
+        {item.imageData && <button type="button" className="request-photo" onClick={() => setPhoto({ title: item.title, images: [item.imageData, replenishPhoto].filter(Boolean) })}><img src={item.imageData} alt={`Imagem de ${item.title}`} /></button>}
         <div className="request-actions">
           {canEdit && item.status === 'pending' && <button type="button" className="primary-button request-ready" disabled={busy === item.id} onClick={() => void mark(item, 'done')}><CheckCircle2 size={18} /> Pronto</button>}
           {canEdit && item.status === 'done' && <button type="button" className="outline-button" disabled={busy === item.id} onClick={() => void mark(item, 'pending')}><RotateCcw size={16} /> Voltar para A fazer</button>}
@@ -275,6 +297,6 @@ export function SampleRequestQueue({ db, user, items, loading, error, canEdit, i
       <button type="button" className="outline-button" aria-expanded={showDone} onClick={() => setShowDone(value => !value)}><CheckCircle2 size={16} /> {showDone ? 'Esconder prontas' : `Ver prontas (${done.length})`}</button>
       {showDone && <div className="request-list">{done.map(card)}</div>}
     </div>}
-    {photo && active && <PhotoLightbox src={photo.imageData} title={photo.title} detail="Pedido de amostra" onClose={() => setPhoto(null)} />}
+    {photo && active && <PhotoLightbox images={photo.images} title={photo.title} detail="Pedido de amostra" onClose={() => setPhoto(null)} />}
   </section>;
 }
