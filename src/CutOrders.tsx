@@ -659,8 +659,29 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
             else transaction.set(ref,{...content,createdAt:serverTimestamp(),createdBy:user.uid});
           });
           logOrderSave(row,activeEditing);
+          // A OC já está salva como ENTREGUE. Cria o card em Amostras numa gravação separada (a regra confere a OC já salva),
+          // para a entrega não depender de uma única transação grande.
+          let sampleDone=false;
+          try{
+            const target=normalizedOC(row.oc);
+            const snaps=await Promise.all([...new Set([row.oc.trim(),target])].map(value=>getDocs(fsQuery(collection(db,'production_samples'),where('oc','==',value)))));
+            const found=snaps.flatMap(snap=>snap.docs).find(item=>normalizedOC(String(item.data().oc||''))===target);
+            if(found){
+              await updateDoc(found.ref,{quantity:row.qty.trim(),orderId:id,updatedAt:serverTimestamp(),updatedBy:user.uid});
+            }else{
+              await setDoc(doc(db,'production_samples',sampleIdForOc(row.oc)),{
+                oc:row.oc.trim(),name:row.model.trim(),reference:row.ref.trim(),
+                tailor:row.office.trim()||'NÃO INFORMADO',quantity:row.qty.trim(),
+                orderId:id,imageData:'',status:'in_progress',
+                createdAt:serverTimestamp(),createdBy:user.uid,
+                updatedAt:serverTimestamp(),updatedBy:user.uid,
+                completedAt:null,completedBy:null,
+              });
+            }
+            sampleDone=true;
+          }catch{/* mostra o aviso abaixo */}
           setDraft(null);
-          notify(`OC ${row.oc} salva como ENTREGUE${row.paymentEligibleFrom===NO_PAYMENT?' e paga, sem semana':row.paymentEligibleFrom?' e agendada a partir de '+toBR(row.paymentEligibleFrom):' e disponível em Pagamentos'}. O Firebase recusou a sincronização com Amostras; a amostra não foi atualizada.`);
+          notify(`OC ${row.oc} salva como ENTREGUE${row.paymentEligibleFrom===NO_PAYMENT?' e paga, sem semana':row.paymentEligibleFrom?' e agendada a partir de '+toBR(row.paymentEligibleFrom):' e disponível em Pagamentos'}. ${sampleDone?'O card da amostra foi criado em Amostras: falta só adicionar a imagem.':'O Firebase recusou criar o card em Amostras; avise o dono do sistema.'}`,!sampleDone);
         }catch(fallbackError){
           notify(`A OC ${row.oc} NÃO foi entregue. ${row.paymentEligibleFrom?'O adiamento para próxima semana exige que as regras novas do Firestore sejam publicadas. ':''}${errorText(fallbackError)}`,true);
         }
