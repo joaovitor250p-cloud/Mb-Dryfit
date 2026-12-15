@@ -6,7 +6,7 @@ import { CheckCircle2, ChevronDown, ImagePlus, Inbox, RotateCcw, Send, Trash2, X
 import PhotoLightbox from './PhotoLightbox';
 import { optimizePhoto } from './lib/photos';
 import { PageActiveContext } from './lib/pageMemory';
-import { suggestionModels } from './lib/suggestionPhotos';
+import { suggestionModels, warmSuggestionPhotos } from './lib/suggestionPhotos';
 import type { Model } from './lib/catalog';
 import { logActivity } from './lib/activityLog';
 
@@ -124,7 +124,11 @@ export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Fir
   const [replenish, setReplenish] = useState<Model | null>(null);
   const [zoomSource, setZoomSource] = useState('');
   const sourceOf = (item: Model | null) => (item?.imageData || item?.fallbackImageData || '');
-  const suggestions = suggestionModels(sample.reference, models).filter(item => item.imageData || item.fallbackImageData);
+  const allSuggestions = suggestionModels(sample.reference, models).filter(item => item.imageData || item.fallbackImageData);
+  // As fotos do catálogo são grandes: mostra poucas de início e baixa uma de cada vez, com prioridade.
+  const [showAll, setShowAll] = useState(false);
+  const suggestions = showAll ? allSuggestions : allSuggestions.slice(0, 6);
+  useEffect(() => warmSuggestionPhotos(suggestions, true), [sample.reference, models, showAll]);
   const pickSuggestion = async (item: Model) => {
     setBusy(true); setMessage('');
     try {
@@ -165,7 +169,7 @@ export function AddSampleDialog({ db, user, sample, models, onClose }: { db: Fir
       {suggestions.length > 0 && <section className="request-suggestions">
         <h3>Sugestão de reposição</h3>
         <p>Modelos do catálogo com a mesma REF. Toque no nome para escolher como reposição, ou em “Ver foto” para ampliar.</p>
-        <div className="request-suggestion-list">{suggestions.map(item => <div key={item.id} className={`request-suggestion ${replenish?.id === item.id ? 'selected' : ''}`}><button type="button" className="request-suggestion-pick" disabled={busy} onClick={() => void pickSuggestion(item)}><img src={sourceOf(item)} alt={`Modelo ${item.name}`} loading="lazy" /><span>{item.name}</span></button><button type="button" className="request-suggestion-zoom" onClick={() => setZoomSource(sourceOf(item))}><ZoomIn size={13} /> Ver foto</button></div>)}</div>
+        <div className="request-suggestion-list">{suggestions.map(item => <div key={item.id} className={`request-suggestion ${replenish?.id === item.id ? 'selected' : ''}`}><button type="button" className="request-suggestion-pick" disabled={busy} onClick={() => void pickSuggestion(item)}><img src={sourceOf(item)} alt={`Modelo ${item.name}`} loading="eager" decoding="async" /><span>{item.name}</span></button><button type="button" className="request-suggestion-zoom" onClick={() => setZoomSource(sourceOf(item))}><ZoomIn size={13} /> Ver foto</button></div>)}{!showAll && allSuggestions.length > suggestions.length && <button type="button" className="request-suggestion-more" onClick={() => setShowAll(true)}>Ver mais {allSuggestions.length - suggestions.length}</button>}</div>
       </section>}
       {replenish && <div className="request-replenish-tag">Este pedido será salvo como <strong>REPOSIÇÃO</strong> de {replenish.name}.</div>}
       <div className="request-image">
@@ -270,13 +274,13 @@ export function SampleRequestQueue({ db, user, items, loading, error, canEdit, i
     const gallery = [replenishPhoto, item.imageData].filter(Boolean);
     return <article key={item.id} className={`request-card${expanded ? ' open' : ''}${item.status === 'done' ? ' done' : ''}`}>
       <button type="button" className="request-summary" aria-expanded={expanded} onClick={() => setOpen(expanded ? '' : item.id)}>
-        {(replenishPhoto || item.imageData) ? <img src={replenishPhoto || item.imageData} alt="" /> : <span className="request-noimage">Aa</span>}
+        {(replenishPhoto || item.imageData) ? <img src={replenishPhoto || item.imageData} alt="" loading="lazy" decoding="async" /> : <span className="request-noimage">Aa</span>}
         <span><strong>{item.title}</strong><small>{item.status === 'done' ? `Pronta em ${when(item.completedAt)}` : `Enviada em ${when(item.createdAt)}`}{gallery.length ? ' · com imagem' : ''}</small></span>
         <ChevronDown size={20} />
       </button>
       {expanded && <div className="request-body">
         {text && <p>{text}</p>}
-        {replenishPhoto && <button type="button" className="request-photo" onClick={() => setPhoto({ title: item.title, images: gallery })}><img src={replenishPhoto} alt={`Modelo de reposição de ${item.title}`} /><small>Modelo de reposição — toque para ampliar</small></button>}
+        {replenishPhoto && <button type="button" className="request-photo" onClick={() => setPhoto({ title: item.title, images: gallery })}><img src={replenishPhoto} alt={`Modelo de reposição de ${item.title}`} loading="lazy" decoding="async" /><small>Modelo de reposição — toque para ampliar</small></button>}
         {item.imageData && <button type="button" className="request-photo" onClick={() => setPhoto({ title: item.title, images: [item.imageData, replenishPhoto].filter(Boolean) })}><img src={item.imageData} alt={`Imagem de ${item.title}`} /></button>}
         <div className="request-actions">
           {canEdit && item.status === 'pending' && <button type="button" className="primary-button request-ready" disabled={busy === item.id} onClick={() => void mark(item, 'done')}><CheckCircle2 size={18} /> Pronto</button>}

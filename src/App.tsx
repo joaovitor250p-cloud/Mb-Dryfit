@@ -140,7 +140,7 @@ export default function App(){
 ];
  // Telas de produção e pagamentos abrem em segundo plano logo após o login e ficam ouvindo o Firebase:
  // ficha enviada, OC criada ou pagamento marcado aparecem para todos na hora, sem trocar de tela.
- useEffect(()=>{if(!role)return;const timer=window.setTimeout(()=>{const live=(['orders','sheets','sheet_distribution','enfesto'] as View[]).filter(x=>permitted(x));setVisitedViews(old=>{const next=[...old,...live.filter(x=>!old.includes(x))];return next.length===old.length?old:next})},1200);return()=>window.clearTimeout(timer)},[role,access]);
+ useEffect(()=>{if(!role)return;const timer=window.setTimeout(()=>{const live=(['orders','sheets','sheet_distribution','enfesto'] as View[]).filter(x=>permitted(x));setVisitedViews(old=>{const next=[...old,...live.filter(x=>!old.includes(x))];return next.length===old.length?old:next})},6000);return()=>window.clearTimeout(timer)},[role,access]);
  useEffect(()=>{if(role&&!permitted(view)){const first=(viewOrder as View[]).find(x=>permitted(x));if(first){setVisitedViews(old=>old.includes(first)?old:[...old,first]);setView(first)}}},[role,access,view]);
  const notify=(message:string,isError=false)=>{setError(isError?message:'');setInfo(isError?'':message)};
  useEffect(()=>{setDark(localStorage.getItem('mb-theme')==='dark')},[]);

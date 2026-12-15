@@ -475,3 +475,9 @@
 .request-suggestion-zoom { display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer; }
 .request-preview-zoom { padding: 0; border: 0; background: none; cursor: zoom-in; }
 .request-photo small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+
+/* Fotos grandes: fundo animado enquanto carregam e renderização só do que está na tela */
+@keyframes mb-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.request-suggestion-pick img { background: linear-gradient(90deg, var(--panel2) 25%, color-mix(in srgb, var(--panel2) 60%, #fff) 50%, var(--panel2) 75%); background-size: 200% 100%; animation: mb-shimmer 1.4s linear infinite; }
+.request-suggestion-more { flex: 0 0 90px; align-self: center; padding: 8px; border: 2px dashed var(--line); border-radius: 12px; background: none; color: var(--text); font-weight: 800; cursor: pointer; }
+.production-grid > .production-card { content-visibility: auto; contain-intrinsic-size: auto 520px; }
