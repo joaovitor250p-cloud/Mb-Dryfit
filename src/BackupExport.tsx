@@ -6,7 +6,7 @@ import type { Model } from './lib/catalog';
 import { safeProviderMessage } from './lib/safeMessage';
 
 type Fields = {name:boolean;reference:boolean;image:boolean;oc:boolean;tailor:boolean;status:boolean;date:boolean};
-type Groups = {models:boolean;cuts:boolean;users:boolean;history:boolean;orders:boolean;sheets:boolean;tailors:boolean};
+type Groups = {models:boolean;cuts:boolean;users:boolean;history:boolean;orders:boolean;sheets:boolean;tailors:boolean;enfesto:boolean};
 // Os registros incluem campos de dados dinâmicos além do identificador.
 // A tipagem anterior inferia apenas { id: string }, causando TS2339 no build.
 type ExportDocument = {id:string} & Record<string,unknown>;
@@ -45,7 +45,7 @@ const choices:{key:keyof Fields;label:string}[]=[
  {key:'date',label:'Datas'}
 ];
 export default function BackupExport({db,models,admin,onClose}:Props){
- const [groups,setGroups]=useState<Groups>({models:true,cuts:true,users:false,history:false,orders:false,sheets:false,tailors:false});
+ const [groups,setGroups]=useState<Groups>({models:true,cuts:true,users:false,history:false,orders:false,sheets:false,tailors:false,enfesto:false});
  const [fields,setFields]=useState<Fields>(defaults);
  const [format,setFormat]=useState<'xlsx'|'json'>('xlsx');
  const [busy,setBusy]=useState(false);
@@ -68,6 +68,7 @@ export default function BackupExport({db,models,admin,onClose}:Props){
      // Partes mais importantes do sistema: OCs e pagamentos, fichas, costureiros e preços (somente o dono).
      const orderRows=groups.orders&&admin?await get('cut_orders'):[];
      const sheetRows=groups.sheets&&admin?await get('production_sheets'):[];
+     const enfestoRows=groups.enfesto&&admin?await get('enfesto_jobs'):[];
      const tailorRows=groups.tailors&&admin?await get('workshops'):[];
      const priceRows=groups.tailors&&admin?await get('reference_prices'):[];
      const fallback=new Map(models.map(m=>[m.id,m.fallbackImageData||'']));
@@ -78,7 +79,7 @@ export default function BackupExport({db,models,admin,onClose}:Props){
        const body={system:'MB REFERENCIAS',exportedAt:new Date().toISOString(),
          collections:{models:modelRows.map(sanitize),production_samples:cutsRows.map(sanitize),
            user_roles:rolesRows.map(sanitize),audit_log:auditRows.map(sanitize),
-           cut_orders:orderRows.map(sanitize),production_sheets:sheetRows.map(sanitize),
+           cut_orders:orderRows.map(sanitize),production_sheets:sheetRows.map(sanitize),enfesto_jobs:enfestoRows.map(sanitize),
            workshops:tailorRows.map(sanitize),reference_prices:priceRows.map(sanitize)},
          photoLinks:modelRows.map(r=>({id:r.id,fallbackImageData:fallback.get(String(r.id))||''})),
          note:'Arquivo de backup para guarda segura. Não publicar no GitHub: pode conter fotos e dados de usuários.'};
@@ -115,6 +116,7 @@ export default function BackupExport({db,models,admin,onClose}:Props){
          });add('CORTES',rows);
        }
        if(groups.orders&&admin)add('OCS E PAGAMENTOS',orderRows.map(r=>({OC:String(r.oc||''),REF:r.ref||'',MODELO:r.model||'',COSTUREIRO:r.office||'',QUANTIDADE:r.qty||'',VALOR_PECA:r.piecePrice||'',ENTRADA:r.entry||'',ENVIO:r.sent||'',PRAZO:r.due||'',PRODUCAO:r.status||'',ENTREGUE_EM:r.deliveredAt||'',DEFEITOS:r.defects||'',DESCONTO_PECA:r.discountPiece||'',DESCONTO_TOTAL:r.discountTotal||'',TOTAL:r.total||'',PAGO:String(r.paymentDone||'').toUpperCase()==='OK'?'SIM':'NÃO',PAGO_EM:r.paidAt||'',ENTRA_NOS_PAGAMENTOS:r.paymentEligibleFrom==='9999-12-31'?'SEM SEMANA':String(r.paymentEligibleFrom||'')})));
+       if(groups.enfesto&&admin)add('ENFESTO',enfestoRows.flatMap(r=>{const rows=Array.isArray(r.rows)?r.rows as Record<string,unknown>[]:[];const base={OC:String(r.oc||''),SITUACAO:String(r.status||'')};return rows.length?rows.map(c=>({...base,COR:String(c?.cor||''),ESPERADO:String(c?.expected??''),CAMADAS:String(c?.layers||''),PESO_CAMADA:String(c?.weightPerLayer||''),PECAS_CORTADAS:String(c?.cutPieces||''),CONSUMO:String(c?.consumption||''),CONFERIDO:c?.checked?'SIM':'NÃO'})):[base];}));
        if(groups.sheets&&admin)add('FICHAS',sheetRows.map(r=>{
          const colors=Array.isArray(r.colors)?r.colors as Record<string,string>[]:[];
          const pieces=colors.reduce((sum,c)=>sum+['p','m','g','gg','xg'].reduce((n,k)=>n+(Number(c?.[k])||0),0),0);
@@ -135,12 +137,13 @@ export default function BackupExport({db,models,admin,onClose}:Props){
     <label><input type="checkbox" checked={groups.models} onChange={()=>toggleGroup('models')}/> Catálogo de modelos</label>
     <label><input type="checkbox" checked={groups.cuts} onChange={()=>toggleGroup('cuts')}/> Amostras e cortes (todas as OCs)</label>
     {admin&&<label><input type="checkbox" checked={groups.orders} onChange={()=>toggleGroup('orders')}/> OCs e pagamentos</label>}
-    {admin&&<label><input type="checkbox" checked={groups.sheets} onChange={()=>toggleGroup('sheets')}/> Fichas de produção</label>}
+    {admin&&<label><input type="checkbox" checked={groups.sheets} onChange={()=>toggleGroup('sheets')}/> Fichas de produção (criar fichas)</label>}
+    {admin&&<label><input type="checkbox" checked={groups.enfesto} onChange={()=>toggleGroup('enfesto')}/> Enfesto</label>}
     {admin&&<label><input type="checkbox" checked={groups.tailors} onChange={()=>toggleGroup('tailors')}/> Costureiros e preços por REF</label>}
     {admin&&<label><input type="checkbox" checked={groups.users} onChange={()=>toggleGroup('users')}/> Usuários e permissões</label>}
     {admin&&<label><input type="checkbox" checked={groups.history} onChange={()=>toggleGroup('history')}/> Histórico</label>}
    </div></div>
-   {admin&&<div className="export-section"><button type="button" className="outline-button" onClick={()=>{setGroups({models:true,cuts:true,users:true,history:true,orders:true,sheets:true,tailors:true});setFormat('json')}}><ShieldCheck size={17}/> Backup completo de segurança (tudo, em arquivo JSON)</button></div>}
+   {admin&&<div className="export-section"><button type="button" className="outline-button" onClick={()=>{setGroups({models:false,cuts:false,users:false,history:false,orders:true,sheets:true,tailors:false,enfesto:true});setFormat('json')}}><ShieldCheck size={17}/> Backup de segurança: OCs, Fichas e Enfesto (arquivo JSON)</button></div>}
    <div className="export-section"><strong>2. Campos da planilha</strong><div className="export-check-grid">{choices.map(item=><label key={item.key}><input type="checkbox" checked={fields[item.key]} disabled={format==='json'} onChange={()=>toggleField(item.key)}/>{item.label}</label>)}</div></div>
    <div className="export-section"><strong>3. Formato</strong><div className="export-formats"><label><input type="radio" name="export-format" checked={format==='xlsx'} onChange={()=>setFormat('xlsx')}/><FileSpreadsheet size={18}/> Planilha Excel (.xlsx)</label><label><input type="radio" name="export-format" checked={format==='json'} onChange={()=>setFormat('json')}/><ShieldCheck size={18}/> Backup completo (.json)</label></div><p className="helper-text">O Excel exporta links das fotos. Fotos guardadas como imagem compactada são preservadas no backup JSON. Não publique arquivos de backup que contenham dados pessoais.</p></div>
    {error&&<div className="production-alert" role="alert">{error}</div>}
