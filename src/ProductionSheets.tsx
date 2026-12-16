@@ -281,9 +281,39 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
     }
     transaction.set(doc(collection(db,'audit_log')),{actorUid:user.uid,actorEmail:user.email||'',action:'production_sheet_revision',modelName:'OC '+original.oc,before:{colors:current.data().colors,model:current.data().model,reference:current.data().reference},after:{colors,model:normalized.model,reference:normalized.reference},at:serverTimestamp()});
    });
+   // A OC financeira nasce quando a ficha é enviada ao costureiro. Corrigir a ficha também corrige a OC
+   // (quantidade, REF, modelo e total), numa gravação separada: se o Firebase recusar, a ficha já está salva.
+   let orderNote='';
+   if(original.status==='assigned'){
+    try{
+     const countPieces=(rows:ColorRow[])=>rows.reduce((sum,row)=>sum+(['p','m','g','gg','xg'] as const).reduce((n,size)=>n+quantity(row[size]),0),0);
+     const newQty=countPieces(colors);
+     let orderRef=doc(db,'cut_orders',original.id);
+     let found=await getDoc(orderRef);
+     if(!found.exists()&&canViewOrders){
+      const byOc=(await getDocs(firestoreQuery(collection(db,'cut_orders'),where('oc','==',original.oc)))).docs.filter(item=>normalizeOcNumber(item.data().oc)===normalizeOcNumber(original.oc));
+      if(byOc.length===1){found=byOc[0] as typeof found;orderRef=byOc[0].ref;}
+     }
+     if(!found.exists())orderNote=' Atenção: não achei a OC em OCs e Pagamentos para atualizar.';
+     else{
+      const old=found.data();
+      const patch:{[key:string]:string|ReturnType<typeof serverTimestamp>}={qty:String(newQty),ref:normalized.reference,model:normalized.model,updatedAt:serverTimestamp(),updatedBy:user.uid};
+      if(!old.manualTotal){
+       const unit=parsePrice(String(old.piecePrice||'')),discount=parsePrice(String(old.discountTotal||''));
+       if(Number.isFinite(unit))patch.total=currency(Math.max(0,newQty*unit-(Number.isFinite(discount)?discount:0)));
+      }
+      await updateDoc(orderRef,patch);
+      void logActivity(db,user,{action:'oc_atualizada_pela_ficha',label:'OC '+original.oc,summary:`Corrigiu a ficha da OC ${original.oc} e a OC em OCs e Pagamentos foi atualizada: quantidade ${old.qty||'-'} → ${newQty}, REF ${old.ref||'-'} → ${normalized.reference}.`,before:{qty:old.qty,ref:old.ref,model:old.model,total:old.total},after:{qty:patch.qty,ref:patch.ref,model:patch.model,total:patch.total??old.total}});
+      orderNote=' OCs e Pagamentos também foi atualizado (quantidade '+newQty+(patch.total?', total '+patch.total:'')+').'+(String(old.paymentDone||'').trim().toUpperCase()==='OK'?' Atenção: esta OC já consta como paga, confira o valor.':'');
+     }
+    }catch(orderError){
+     const code=String((orderError as {code?:string})?.code||'');
+     orderNote=' Atenção: a ficha foi corrigida, mas OCs e Pagamentos NÃO foi atualizado'+(code==='permission-denied'?' (o Firebase recusou: só o dono pode alterar OCs). Peça ao dono para ajustar a OC.':'.');
+    }
+   }
    setEditingId(null);setEditingSent(false);setEditingColorsBaseline(null);setForm({...blank(),oc:nextOc});setOcAuto(true);setTab('drafts');
    if(enfestoSheetId){onEnfestoClose?.();return;}
-   setMessage('OC '+original.oc+' · REF '+normalized.reference+' · '+normalized.model+': ficha e PDF atualizados para todos, mantendo a etapa. '+(original.status==='enfesto'?'Enfesto sincronizado.':'Enfesto concluído, estoque e pagamentos preservados.'));
+   setMessage('OC '+original.oc+' · REF '+normalized.reference+' · '+normalized.model+': ficha e PDF atualizados para todos, mantendo a etapa. '+(original.status==='enfesto'?'Enfesto sincronizado.':'Enfesto concluído, estoque e pagamentos preservados.')+orderNote);
   }catch(e){const code=(e as {code?:string})?.code||'';setError('Não foi possível atualizar a ficha OC '+original.oc+': '+(code==='permission-denied'?'o Firebase recusou a edição (permissão insuficiente ou regras de correção ainda não publicadas) — nenhuma alteração foi gravada':safeProviderMessage(e)+'. Nenhuma alteração parcial foi gravada.'));}
   finally{setBusy(false)}
  };
