@@ -66,6 +66,9 @@ const readStoredColors=(uid:string):string[]=>{
 };
 const uppercaseSheetForm=(sheet:FormData):FormData=>({...sheet,model:upperField(sheet.model),reference:normalizeReferenceNumber(sheet.reference),client:upperField(sheet.client||'MB'),pieceType:upperField(sheet.pieceType||''),fabric:upperField(sheet.fabric||''),composition:upperField(sheet.composition),trims:upperField(sheet.trims),officeInstructions:upperField(sheet.officeInstructions),oc:upperField(sheet.oc),tailorInstructions:upperField(sheet.tailorInstructions),finishingInstructions:upperField(sheet.finishingInstructions),colors:sheet.colors.map(row=>({...row,cor:normalizeColorName(row.cor),detalhes:upperField(row.detalhes)}))});
 const blank=():FormData=>({client:'MB',model:'',reference:'',pieceType:'',fabric:'',composition:'',trims:'',officeInstructions:'',oc:'',withdrawalDate:'',volumes:'',tailorInstructions:'',finishingInstructions:'',colors:[blankRow(),blankRow(),blankRow(),blankRow(),blankRow(),blankRow(),blankRow(),blankRow()]});
+type OrderDates={sent:string;due:string;delivered:string};
+// Datas das OCs são texto dd/mm/aaaa (ou aaaa-mm-dd): devolve quantos dias faltam, ou null se não der para ler.
+const daysUntil=(text:string):number|null=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim())||/^(\d{4})-(\d{2})-(\d{2})$/.exec(text.trim());if(!m)return null;const [y,mo,d]=m[0].includes('/')?[+m[3],+m[2],+m[1]]:[+m[1],+m[2],+m[3]];const due=new Date(y,mo-1,d),now=new Date();return Math.round((due.getTime()-new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime())/86400000);};
 export default function ProductionSheets({db,user,catalogModels,canEdit,canDistribute,canReassignTailor,canViewOrders,canAddTailor,onAddTailor,isAdmin,initialTab,enfestoSheetId,onEnfestoClose}:{db:Firestore;user:User;catalogModels:RefCatalogModel[];canEdit:boolean;canDistribute:boolean;canReassignTailor:boolean;canViewOrders:boolean;canAddTailor:boolean;onAddTailor:()=>void;isAdmin:boolean;initialTab:'create'|'distribution';enfestoSheetId?:string;onEnfestoClose?:()=>void}) {
  const active=useContext(PageActiveContext);
  const [tab,setTab]=useState<'create'|'drafts'|'all'|'distribution'|'sent'>(enfestoSheetId?'create':initialTab==='create'?'drafts':'distribution');
@@ -76,6 +79,8 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const [orderStatuses,setOrderStatuses]=useState<Record<string,string>>({});
  const [orderStatusByOc,setOrderStatusByOc]=useState<Record<string,string>>({});
  const [orderStatusesReady,setOrderStatusesReady]=useState(false);
+ const [orderDatesById,setOrderDatesById]=useState<Record<string,OrderDates>>({});
+ const [orderDatesByOc,setOrderDatesByOc]=useState<Record<string,OrderDates>>({});
  const [deliveredTotals,setDeliveredTotals]=useState({orders:0,pieces:0});
  const [phaseFilter,setPhaseFilter]=useState<'all'|'enfesto'|'office'|'done'>('all');
  const referenceOptions=useMemo(()=>[...new Set(catalogModels.map(m=>normalizeReferenceNumber(m.reference)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true})),[catalogModels]);
@@ -161,6 +166,9 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
    if(!canViewOrders){setOrderStatusesReady(false);return;}
   return onSnapshot(collection(db,'cut_orders'),snapshot=>{
    setOrderOcs(snapshot.docs.map(item=>String(item.data().oc||'')));
+   const datesOf=(item:{data:()=>Record<string,unknown>}):OrderDates=>({sent:String(item.data().sent||''),due:String(item.data().due||''),delivered:String(item.data().deliveredAt||'')});
+   setOrderDatesById(Object.fromEntries(snapshot.docs.map(item=>[item.id,datesOf(item)])));
+   setOrderDatesByOc(Object.fromEntries(snapshot.docs.map(item=>[normalizeOcNumber(String(item.data().oc||'')),datesOf(item)])));
    setOrderStatuses(Object.fromEntries(snapshot.docs.map(item=>[item.id,String(item.data().status||'').trim().toUpperCase()])));
    setOrderStatusByOc(Object.fromEntries(snapshot.docs.map(item=>[normalizeOcNumber(String(item.data().oc||'')),String(item.data().status||'').trim().toUpperCase()])));
     const delivered=snapshot.docs.filter(item=>String(item.data().status||'').trim().toUpperCase()==='ENTREGUE');
@@ -344,6 +352,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const assigned=sheets.filter(s=>s.status==='assigned').sort(compareOcDesc);
  const submitted=sheets.filter(s=>s.status==='pending'||s.status==='assigned').sort(compareOcDesc);
  const inEnfesto=sheets.filter(s=>s.status==='enfesto').sort(compareOcDesc);
+ const datesForSheet=(s:Sheet):OrderDates=>orderDatesById[s.id]||orderDatesByOc[normalizeOcNumber(s.oc)]||{sent:'',due:'',delivered:''};
  const statusForSheet=(s:Sheet)=>orderStatuses[s.id]||orderStatusByOc[normalizeOcNumber(s.oc)]||'';
  const atOffice=assigned.filter(s=>statusForSheet(s)!=='ENTREGUE');
  const completedSheets=assigned.filter(s=>statusForSheet(s)==='ENTREGUE');
@@ -600,6 +609,8 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
       <h3>{s.model||'Modelo não informado'}</h3>
       <p className="sheet-card-meta"><b>CLIENTE: {(s.client||'MB').toLocaleUpperCase('pt-BR')}</b> · <b>REF {s.reference||'—'}</b> · {s.pieceType||'Tipo não informado'} · <b>{sheetQuantity(s).toLocaleString('pt-BR')} peças</b></p>
       <div className="sheet-card-office"><Building2 size={16}/><span>{s.assignedTailor}</span></div>
+      {(()=>{const d=datesForSheet(s),left=daysUntil(d.due);const tone=d.delivered?'is-done':left===null?'':left<0?'is-late':left<=2?'is-soon':'is-ok';const note=d.delivered?'Entregue':left===null?'':left<0?`Atraso ${-left}d`:left===0?'Vence hoje':`Faltam ${left}d`;
+       return <div className="sheet-dates" aria-label={`Datas da OC ${s.oc}`}><div><small>Enviada</small><strong>{d.sent||'—'}</strong></div><div><small>Prazo</small><strong>{d.due||'—'}</strong>{note&&<em className={tone}>{note}</em>}</div><div><small>Entrega</small><strong>{d.delivered||'Em aberto'}</strong></div></div>;})()}
       {reassignControl(s)}
       <div className="sheet-card-actions"><button type="button" className="outline-button" onClick={()=>print({...s,assignedTailor:s.assignedTailor||''})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button></div>
      </article>)}

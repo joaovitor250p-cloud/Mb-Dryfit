@@ -481,3 +481,17 @@
 .request-suggestion-pick img { background: linear-gradient(90deg, var(--panel2) 25%, color-mix(in srgb, var(--panel2) 60%, #fff) 50%, var(--panel2) 75%); background-size: 200% 100%; animation: mb-shimmer 1.4s linear infinite; }
 .request-suggestion-more { flex: 0 0 90px; align-self: center; padding: 8px; border: 2px dashed var(--line); border-radius: 12px; background: none; color: var(--text); font-weight: 800; cursor: pointer; }
 .production-grid > .production-card { content-visibility: auto; contain-intrinsic-size: auto 520px; }
+
+/* Costureiros (Distribuir fichas): datas de envio, prazo e entrega */
+.sheets-page .sheet-assigned-card .sheet-dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); }
+.sheets-page .sheet-assigned-card .sheet-dates > div { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; background: var(--panel2); min-width: 0; }
+.sheets-page .sheet-assigned-card .sheet-dates small { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sheets-page .sheet-assigned-card .sheet-dates strong { font-size: 13px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.sheets-page .sheet-assigned-card .sheet-dates em { align-self: flex-start; margin-top: 2px; padding: 1px 8px; white-space: nowrap; border-radius: 999px; font-size: 10.5px; font-style: normal; font-weight: 800; background: color-mix(in srgb, #0d8969 16%, transparent); color: #0d8969; }
+.sheets-page .sheet-assigned-card .sheet-dates em.is-soon { background: color-mix(in srgb, #d98a00 18%, transparent); color: #b87400; }
+.sheets-page .sheet-assigned-card .sheet-dates em.is-late { background: color-mix(in srgb, #d0342c 16%, transparent); color: #d0342c; }
+.sheets-page .sheet-assigned-card .sheet-dates em.is-done { background: color-mix(in srgb, #3b6fd6 16%, transparent); color: #3b6fd6; }
+@media (max-width: 420px) { .sheets-page .sheet-assigned-card .sheet-dates { grid-template-columns: 1fr; } }
+.sheets-page .sheet-sent-view .sheet-distribution-grid { grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); }
+.sheets-page .sheet-assigned-card .sheet-dates > div { padding: 9px 8px; }
+.sheets-page .sheet-assigned-card .sheet-dates strong { font-size: 12.5px; white-space: nowrap; }
