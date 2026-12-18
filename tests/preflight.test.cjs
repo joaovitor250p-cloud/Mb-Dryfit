@@ -204,7 +204,10 @@ test('costureiros com letras, acentos e grafias equivalentes usam o mesmo agrupa
   assert.equal(workshopKey(' Mauro  '),workshopKey('MAURO'));
   assert.equal(canonicalWorkshopName('dario medina'),'DARIO MEDINA');
   assert.equal(canonicalWorkshopName('  Dona   Francisca '),'DONA FRANCISCA');
-  assert.notEqual(workshopKey('VITOR'),workshopKey('VICTOR')); // sem misturar homônimos
+  // Victor e Vitor são a mesma pessoa: aparece só VICTOR, com C.
+  assert.equal(workshopKey('VITOR'),workshopKey('VICTOR'));
+  assert.equal(canonicalWorkshopName('Vitor'),'VICTOR');
+  assert.equal(canonicalWorkshopName('victor'),'VICTOR');
   assert.equal(prices.eligibleTypes('MAURO').includes('Camiseta'),true);
   assert.equal(prices.eligibleTypes('Rodrigo').includes('Bermuda'),true);
   assert.equal(prices.eligibleTypes('VIGILIO').includes('Calça'),true);
@@ -231,7 +234,7 @@ test('a distribuição filtra costureiros pela peça e respeita os tipos cadastr
     assert.equal(canSewType('Dona Francisca',type),false);
   }
   for(const type of ['Bermuda','Calça']){
-    for(const name of ['Rodrigo','Dona Francisca','Ramiro','Vitor','Theodoro','VIGILIO'])assert.equal(canSewType(name,type),true,`${name} deve fazer ${type}`);
+    for(const name of ['Rodrigo','Dona Francisca','Ramiro','Victor','Vitor','Theodoro','VIGILIO'])assert.equal(canSewType(name,type),true,`${name} deve fazer ${type}`);
     for(const name of ['Mauro','Dario Medina','Jony'])assert.equal(canSewType(name,type),false,`${name} não faz ${type}`);
   }
   assert.equal(canSewType('Nova Oficina','Bermuda'),false,'cadastro desconhecido sem tipos não deve ser elegível');

@@ -1,8 +1,8 @@
 /**
  * Identificação única de costureiros/oficinas.
  * Não altera registros antigos no Firebase: normaliza apenas comparação, exibição
- * e novos cadastros. A única grafia alternativa intencional é VIGILIO, informada
- * como sendo a mesma pessoa que VIRGÍLIO.
+ * e novos cadastros. Grafias alternativas intencionais (mesma pessoa): VIGILIO = VIRGÍLIO,
+ * JONY = JHONY e VITOR = VICTOR (o nome oficial é VICTOR, com C).
  */
 const clean = (value: unknown): string => String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
 const unaccented = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('pt-BR');
@@ -10,6 +10,7 @@ const unaccented = (text: string): string => text.normalize('NFD').replace(/[\u0
 const ALIASES: Record<string, string> = {
   VIGILIO: 'VIRGILIO',
   JONY: 'JHONY',
+  VITOR: 'VICTOR',
 };
 
 const DISPLAY_NAMES: Record<string, string> = {
@@ -20,7 +21,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   RODRIGO: 'RODRIGO',
   'DONA FRANCISCA': 'DONA FRANCISCA',
   RAMIRO: 'RAMIRO',
-  VITOR: 'VITOR',
+  VICTOR: 'VICTOR',
   THEODORO: 'THEODORO',
 };
 

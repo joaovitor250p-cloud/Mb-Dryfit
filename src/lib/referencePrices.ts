@@ -141,7 +141,7 @@ export const priceWithMauroMinimum=(tailor:string,regularPrice:string,explicitSp
 };
 
 export const eligibleTypes=(name:string)=>['MAURO','DARIO MEDINA','JHONY','RODRIGO'].includes(workshopKey(name))?(workshopKey(name)==='RODRIGO'?TYPES:TYPES.slice(0,3)):['Bermuda','Calça'];
-export const TAILORS=['Mauro','Dario Medina','Jony','Rodrigo','Dona Francisca','Ramiro','Vitor','Theodoro','Virgílio'];
+export const TAILORS=['Mauro','Dario Medina','Jony','Rodrigo','Dona Francisca','Ramiro','Victor','Theodoro','Virgílio'];
 
 
 // Um costureiro só pode ser escolhido para tipos que produz.
