@@ -23,7 +23,6 @@ const SUGGESTIONS: { name: string; mode: TrimMode }[] = [
   { name: 'Elástico', mode: 'colors' },
   { name: 'Linha', mode: 'colors' },
 ];
-const STORAGE = 'mb_aviamentos_itens_v2';
 
 type Qty = Record<Size, string>;
 type Draft = { id: number; name: string; mode: TrimMode; grid: Qty[]; single: Qty; byColor: string[] };
@@ -35,17 +34,11 @@ const modeFor = (name: string): TrimMode => {
   const key = name.trim().toLowerCase();
   return SUGGESTIONS.find(s => s.name.toLowerCase() === key)?.mode ?? 'both';
 };
-const remembered = (): { name: string; mode: TrimMode }[] => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE) || '[]');
-    return Array.isArray(saved)
-      ? saved.filter((v): v is { name: string; mode: TrimMode } => !!v && typeof v.name === 'string' && !!v.name.trim() && ['sizes', 'colors', 'both'].includes(v.mode)).slice(0, 12)
-      : [];
-  } catch { return []; }
-};
 
-export default function TrimsDialog({ colors, header, onCancel, onPrint }: {
+export default function TrimsDialog({ colors, header, pieceType, onCancel, onPrint }: {
   colors: SheetColorRow[];
+  /** Tipo normalizado da peça (Camiseta, M.L., Regata, Bermuda, Calça). */
+  pieceType: string;
   header: { oc: string; reference: string; model: string };
   onCancel: () => void;
   onPrint: (items: TrimItem[]) => void;
@@ -53,11 +46,12 @@ export default function TrimsDialog({ colors, header, onCancel, onPrint }: {
   const sheetRows = useMemo(() => colors.filter(c => c.cor.trim()), [colors]);
   const names = useMemo(() => sheetRows.map(c => c.cor.trim()), [sheetRows]);
   const make = (id: number, name: string, mode: TrimMode): Draft => ({ id, name, mode, grid: names.map(blank), single: blank(), byColor: names.map(() => '') });
-  const [items, setItems] = useState<Draft[]>(() => {
-    const saved = remembered();
-    const base = saved.length ? saved.slice(0, 2) : [{ name: 'Etiqueta de composição', mode: 'sizes' as TrimMode }, { name: 'Cadarço', mode: 'colors' as TrimMode }];
-    return base.map((s, i) => make(i + 1, s.name, s.mode));
-  });
+  // Camiseta, manga longa e regata levam só a etiqueta de composição; bermuda e calça levam também cadarço.
+  const withDrawstring = ['Bermuda', 'Calça'].includes(pieceType);
+  const [items, setItems] = useState<Draft[]>(() => [
+    make(1, 'Etiqueta de composição', 'sizes'),
+    ...(withDrawstring ? [make(2, 'Cadarço', 'colors')] : []),
+  ]);
   const [nextId, setNextId] = useState(10);
   const [custom, setCustom] = useState('');
 
@@ -79,7 +73,6 @@ export default function TrimsDialog({ colors, header, onCancel, onPrint }: {
   const filled = items.filter(d => d.name.trim() && total(d) > 0);
 
   const confirm = () => {
-    try { localStorage.setItem(STORAGE, JSON.stringify(items.map(d => ({ name: d.name.trim(), mode: d.mode })).filter(d => d.name).slice(0, 12))); } catch { /* sem armazenamento */ }
     onPrint(filled.map((d): TrimItem => ({
       name: d.name.trim(), mode: d.mode,
       rows: d.mode === 'sizes' ? [{ cor: '', ...d.single }]
@@ -119,7 +112,7 @@ export default function TrimsDialog({ colors, header, onCancel, onPrint }: {
                   <table className="trims-table">
                     <thead><tr>{sizeHead}<th>TOTAL</th></tr></thead>
                     <tbody><tr>
-                      {SIZES.map(k => <td key={k}><input inputMode="numeric" aria-label={`${d.name} ${LABELS[k]}`} value={d.single[k]} onChange={e => update(d.id, x => ({ ...x, single: { ...x.single, [k]: digits(e.target.value) } }))} /></td>)}
+                      {SIZES.map(k => <td key={k}><input inputMode="numeric" placeholder="0" aria-label={`${d.name} ${LABELS[k]}`} value={d.single[k]} onChange={e => update(d.id, x => ({ ...x, single: { ...x.single, [k]: digits(e.target.value) } }))} /></td>)}
                       <td className="trims-sum">{sum(d.single)}</td>
                     </tr></tbody>
                   </table>
@@ -129,7 +122,7 @@ export default function TrimsDialog({ colors, header, onCancel, onPrint }: {
                     <thead><tr><th>COR</th><th>QUANTIDADE</th></tr></thead>
                     <tbody>{names.map((cor, i) => (
                       <tr key={cor + i}><th scope="row">{cor}</th>
-                        <td><input inputMode="numeric" aria-label={`${d.name} ${cor}`} value={d.byColor[i] ?? ''} onChange={e => update(d.id, x => ({ ...x, byColor: x.byColor.map((v, j) => (j === i ? digits(e.target.value) : v)) }))} /></td></tr>
+                        <td><input inputMode="numeric" placeholder="0" aria-label={`${d.name} ${cor}`} value={d.byColor[i] ?? ''} onChange={e => update(d.id, x => ({ ...x, byColor: x.byColor.map((v, j) => (j === i ? digits(e.target.value) : v)) }))} /></td></tr>
                     ))}</tbody>
                     <tfoot><tr><th>TOTAL</th><td className="trims-sum">{total(d)}</td></tr></tfoot>
                   </table>
@@ -139,7 +132,7 @@ export default function TrimsDialog({ colors, header, onCancel, onPrint }: {
                     <thead><tr><th>COR</th>{sizeHead}<th>TOTAL</th></tr></thead>
                     <tbody>{names.map((cor, i) => (
                       <tr key={cor + i}><th scope="row">{cor}</th>
-                        {SIZES.map(k => <td key={k}><input inputMode="numeric" aria-label={`${d.name} ${cor} ${LABELS[k]}`} value={d.grid[i]?.[k] ?? ''} onChange={e => update(d.id, x => ({ ...x, grid: x.grid.map((r, j) => (j === i ? { ...r, [k]: digits(e.target.value) } : r)) }))} /></td>)}
+                        {SIZES.map(k => <td key={k}><input inputMode="numeric" placeholder="0" aria-label={`${d.name} ${cor} ${LABELS[k]}`} value={d.grid[i]?.[k] ?? ''} onChange={e => update(d.id, x => ({ ...x, grid: x.grid.map((r, j) => (j === i ? { ...r, [k]: digits(e.target.value) } : r)) }))} /></td>)}
                         <td className="trims-sum">{sum(d.grid[i] ?? blank())}</td></tr>
                     ))}</tbody>
                     <tfoot><tr><th>TOTAL</th>{SIZES.map(k => <td key={k}>{d.grid.reduce((n, r) => n + num(r[k]), 0)}</td>)}<td className="trims-sum">{total(d)}</td></tr></tfoot>

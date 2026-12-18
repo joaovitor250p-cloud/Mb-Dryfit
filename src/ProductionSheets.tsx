@@ -140,7 +140,10 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const fmtPrice=(raw:string)=>{const n=parsePrice(String(raw||''));return String(raw||'').trim()&&Number.isFinite(n)?currency(n):''};
  // O valor por peça vai na ficha impressa: o informado na distribuição, ou o cadastrado para a REF.
  // Na distribuição, antes de imprimir abre o quadro de aviamentos (opcional): sai numa 2ª folha.
- const askPrint=(sheet:FormData & {assignedTailor:string;piecePrice?:string})=>setTrimsAsk(sheet);
+ const askPrint=(sheet:FormData & {assignedTailor:string;piecePrice?:string})=>{
+  if(!sheet.assignedTailor?.trim()){setError('Escolha o nome do costureiro antes de imprimir a ficha.');return;}
+  setError('');setTrimsAsk(sheet);
+ };
  const print=(sheet:FormData & {assignedTailor:string;piecePrice?:string},trimItems:TrimItem[]=[])=>{
   const kind=normalizedGarmentType(sheet.pieceType||'');
   const raw=sheet.piecePrice||(getPrice({reference:sheet.reference} as Sheet,sheet.assignedTailor||'',kind)||registeredPrice(prices,sheet.reference,kind));
@@ -592,7 +595,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
      <div className="sheet-card-actions">
       
       <button type="button" className="primary-button" disabled={busy||!selectedOffice||!Number.isFinite(parsePrice(value))} onClick={()=>void assign(s)}><Send size={16}/>{busy?'Enviando...':'Confirmar envio e criar OC'}</button>
-      <button type="button" className="outline-button" onClick={()=>askPrint({...s,pieceType:type,assignedTailor:selectedOffice,piecePrice:value})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button>
+      <button type="button" className="outline-button" disabled={!selectedOffice} title={selectedOffice?'':'Escolha o costureiro para imprimir a ficha'} onClick={()=>askPrint({...s,pieceType:type,assignedTailor:selectedOffice,piecePrice:value})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button>{!selectedOffice&&<small className="sheet-print-hint">Escolha o costureiro para poder imprimir a ficha.</small>}
      </div>
      </div>
      </div>
@@ -624,7 +627,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  </section>}
  {isAdmin&&initialTab==='create'&&<ProductionCleanup db={db} isAdmin={isAdmin}/>}
  {revisionConfirm&&createPortal(<div className="creator-confirm-overlay" role="presentation"><div className="creator-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="creator-confirm-title"><button type="button" className="creator-confirm-close" aria-label="Fechar confirmação" disabled={busy} onClick={()=>setRevisionConfirm(null)}><X size={19}/></button><div className="creator-confirm-icon"><ClipboardCheck size={27}/></div><span className="sheet-eyebrow">CONFIRMAR ALTERAÇÃO</span><h2 id="creator-confirm-title">Atualizar ficha de produção?</h2><div className="creator-confirm-identifiers"><div><small>ORDEM DE CORTE</small><strong>OC {revisionConfirm.oc}</strong></div><div><small>REFERÊNCIA</small><strong>{revisionConfirm.reference}</strong></div><div className="creator-confirm-model"><small>MODELO</small><strong>{revisionConfirm.model}</strong></div></div><p><strong>Etapa atual:</strong> {revisionConfirm.status}</p><p><strong>Quantidade:</strong> {revisionConfirm.oldQuantity.toLocaleString('pt-BR')} → {revisionConfirm.newQuantity.toLocaleString('pt-BR')} peças</p><p className="creator-confirm-warning">A ficha e o PDF serão atualizados para todos. Depois do Enfesto, o estoque e os valores financeiros não são alterados automaticamente; confira eventuais diferenças.</p><div className="creator-confirm-buttons"><button className="outline-button" type="button" disabled={busy} onClick={()=>setRevisionConfirm(null)}>Cancelar</button><button className="primary-button" type="button" disabled={busy} onClick={()=>void saveEditedEnfesto(true)}>{busy?'Salvando...':'Confirmar e salvar'}</button></div></div></div>,document.body)}
- {trimsAsk&&<TrimsDialog colors={trimsAsk.colors} header={{oc:trimsAsk.oc,reference:trimsAsk.reference,model:trimsAsk.model}} onCancel={()=>setTrimsAsk(null)} onPrint={items=>{const sheet=trimsAsk;setTrimsAsk(null);print(sheet,items);}}/>}
+ {trimsAsk&&<TrimsDialog pieceType={normalizedGarmentType(trimsAsk.pieceType||'')} colors={trimsAsk.colors} header={{oc:trimsAsk.oc,reference:trimsAsk.reference,model:trimsAsk.model}} onCancel={()=>setTrimsAsk(null)} onPrint={items=>{const sheet=trimsAsk;setTrimsAsk(null);print(sheet,items);}}/>}
  {printSheet&&createPortal(<SheetPrint sheet={printSheet}/>,document.body)}
  </section>;
 }
