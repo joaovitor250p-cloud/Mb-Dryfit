@@ -495,3 +495,55 @@
 .sheets-page .sheet-sent-view .sheet-distribution-grid { grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); }
 .sheets-page .sheet-assigned-card .sheet-dates > div { padding: 9px 8px; }
 .sheets-page .sheet-assigned-card .sheet-dates strong { font-size: 12.5px; white-space: nowrap; }
+
+/* Aviamentos da ficha (quadro de digitação e 2ª folha impressa) */
+.trims-overlay { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(15, 18, 32, .55); }
+.trims-dialog { display: flex; flex-direction: column; width: min(860px, 100%); max-height: calc(100vh - 32px); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); overflow: hidden; }
+.trims-head { display: flex; justify-content: space-between; gap: 12px; padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+.trims-head h2 { margin: 2px 0 4px; font-size: 20px; }
+.trims-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.trims-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #6f4fd8; }
+.trims-body { display: grid; gap: 14px; padding: 16px 20px; overflow: auto; }
+.trims-warning { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #d98a00 16%, transparent); color: #b87400; font-weight: 700; }
+.trims-item { border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); padding: 12px; display: grid; gap: 10px; }
+.trims-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trims-item-head input { flex: 1 1 200px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-weight: 800; font-size: 14px; }
+.trims-table-wrap { overflow-x: auto; }
+.trims-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.trims-table th, .trims-table td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: center; }
+.trims-table thead th { font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+.trims-table tbody th { text-align: left; font-weight: 800; white-space: nowrap; }
+.trims-table td input { width: 58px; padding: 7px 4px; text-align: center; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font-weight: 700; }
+.trims-table .trims-sum, .trims-table tfoot td, .trims-table tfoot th { font-weight: 900; }
+.trims-table tfoot th { text-align: left; }
+.trims-add { display: grid; gap: 8px; }
+.trims-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.trims-chips button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border: 1px dashed var(--line); border-radius: 999px; background: none; color: var(--text); font-weight: 700; font-size: 12.5px; cursor: pointer; }
+.trims-add form { display: flex; gap: 8px; }
+.trims-add form input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--text); }
+.trims-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
+.sheet-print-only .sheet-trims-page { break-before: page; page-break-before: always; width: 194mm; color: #111; font-family: inherit; }
+.sheet-print-only .sheet-trims-page .trims-print-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; padding-bottom: 3mm; margin-bottom: 5mm; border-bottom: 0.6mm solid #111; }
+.sheet-print-only .sheet-trims-page h1 { margin: 0; font-size: 20px; letter-spacing: .08em; }
+.sheet-print-only .sheet-trims-page .trims-print-head > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1mm 5mm; font-size: 12px; }
+.sheet-print-only .sheet-trims-page .trims-print-item { margin-bottom: 7mm; break-inside: avoid; }
+.sheet-print-only .sheet-trims-page h2 { margin: 0 0 2mm; padding: 1.2mm 2.5mm; background: #1f2937; color: #fff; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet-print-only .sheet-trims-page .trims-print-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.sheet-print-only .sheet-trims-page .trims-print-table th, .sheet-print-only .sheet-trims-page .trims-print-table td { border: 0.3mm solid #444; padding: 2.2mm 1.5mm; text-align: center; height: 8mm; }
+.sheet-print-only .sheet-trims-page .trims-print-table thead th { background: #e5e7eb; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet-print-only .sheet-trims-page .trims-print-table tbody th, .sheet-print-only .sheet-trims-page .trims-print-table tfoot th { width: 42mm; text-align: left; }
+.sheet-print-only .sheet-trims-page .trims-print-table tfoot th, .sheet-print-only .sheet-trims-page .trims-print-table tfoot td { background: #f3f4f6; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* Aviamentos dentro do campo da ficha */
+.trims-table select, .trims-item-head select { padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-weight: 700; }
+.trims-table-colors { max-width: 420px; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-inline { display: block; margin-top: 2mm; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-inline section { margin-bottom: 2.5mm; break-inside: avoid; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-inline h4 { margin: 0 0 1mm; padding: 0.8mm 1.6mm; background: #1f2937; color: #fff; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-print-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9px; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-print-table th, .sheet-print-only .sheet-paper .sheet-trims .trims-print-table td { border: 0.25mm solid #444; padding: 0.9mm 0.6mm; text-align: center; height: 5mm; overflow-wrap: anywhere; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-print-table thead th { background: #e5e7eb; font-size: 8.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-print-table tbody th, .sheet-print-only .sheet-paper .sheet-trims .trims-print-table tfoot th { text-align: left; width: 24mm; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-print-table tfoot th, .sheet-print-only .sheet-paper .sheet-trims .trims-print-table tfoot td { background: #f3f4f6; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet-print-only .sheet-paper .sheet-trims .trims-print-colors th:first-child { width: auto; }
+.sheet-print-only .sheet-trims-page .trims-print-colors { width: 90mm; }

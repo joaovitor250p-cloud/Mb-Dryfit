@@ -1,6 +1,9 @@
 // Uma única ficha visual para impressão (Nova Ficha, Distribuição e Ordem de Corte).
 // Campos legados permanecem opcionais para não quebrar fichas antigas do Firebase.
 export type SheetColorRow = { cor: string; p: string; m: string; g: string; gg: string; xg: string; detalhes: string };
+export type TrimMode = 'sizes' | 'colors' | 'both';
+/** sizes: uma linha só com P a XG; colors: uma quantidade por cor (qty); both: cor × tamanho. */
+export type TrimItem = { name: string; mode: TrimMode; rows: { cor: string; p: string; m: string; g: string; gg: string; xg: string; qty?: string }[] };
 export type PrintableSheet = {
   model: string; reference: string; client?: string; pieceType?: string; fabric?: string; composition: string; trims: string;
   officeInstructions: string; oc: string; withdrawalDate?: string; volumes?: string;
@@ -8,10 +11,22 @@ export type PrintableSheet = {
   colors: SheetColorRow[]; assignedTailor: string;
   /** Valor por peça já formatado (ex.: R$ 4,50). Aparece junto da O.C. */
   piecePrice?: string;
+  /** Aviamentos digitados na hora de imprimir: saem numa 2ª folha. */
+  trimItems?: TrimItem[];
 };
 const quantity = (value: string) => { const t=String(value??'').trim(); return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) ? Number(t) : 0; };
 const sizes = ['p','m','g','gg','xg'] as const;
 const columns = ['cor','p','m','g','gg','xg','detalhes'] as const;
+
+function TrimTable({item}:{item:TrimItem}){
+  const sum=(row:TrimItem['rows'][number])=>sizes.reduce((n,k)=>n+quantity(row[k]),0);
+  if(item.mode==='sizes'){const row=item.rows[0]||{cor:'',p:'',m:'',g:'',gg:'',xg:''};
+    return <table className="trims-print-table"><thead><tr>{sizes.map(k=><th key={k}>{k.toUpperCase()}</th>)}<th>TOTAL</th></tr></thead><tbody><tr>{sizes.map(k=><td key={k}>{row[k]||''}</td>)}<td><b>{sum(row)||''}</b></td></tr></tbody></table>;}
+  if(item.mode==='colors')return <table className="trims-print-table trims-print-colors"><thead><tr><th>COR</th><th>QTD</th></tr></thead><tbody>{item.rows.map((row,i)=><tr key={i}><th>{row.cor}</th><td>{row.qty||''}</td></tr>)}</tbody><tfoot><tr><th>TOTAL</th><td>{item.rows.reduce((n,row)=>n+quantity(row.qty||''),0)}</td></tr></tfoot></table>;
+  return <table className="trims-print-table"><thead><tr><th>COR</th>{sizes.map(k=><th key={k}>{k.toUpperCase()}</th>)}<th>TOTAL</th></tr></thead><tbody>{item.rows.map((row,i)=><tr key={i}><th>{row.cor}</th>{sizes.map(k=><td key={k}>{row[k]||''}</td>)}<td>{sum(row)||''}</td></tr>)}</tbody><tfoot><tr><th>TOTAL</th>{sizes.map(k=><td key={k}>{item.rows.reduce((n,row)=>n+quantity(row[k]),0)}</td>)}<td>{item.rows.reduce((n,row)=>n+sum(row),0)}</td></tr></tfoot></table>;
+}
+// Linhas aproximadas que o aviamento ocupa: se não couber no campo da ficha, vai para uma 2ª folha.
+const trimLines=(item:TrimItem)=>item.mode==='sizes'?3:item.rows.length+3;
 
 export default function SheetPrint({sheet}:{sheet:PrintableSheet}) {
   const rows=(sheet.colors||[]).map(row=>({...row}));
@@ -19,6 +34,8 @@ export default function SheetPrint({sheet}:{sheet:PrintableSheet}) {
   const emptyRow=():SheetColorRow=>({cor:'',p:'',m:'',g:'',gg:'',xg:'',detalhes:''});
   while(rows.length<8)rows.push(emptyRow());
   const filled=rows;
+  const trimItems=sheet.trimItems||[];
+  const inline=trimItems.length>0&&trimItems.reduce((n,item)=>n+trimLines(item),0)<=(sheet.trims?.trim()?15:19);
   const total=filled.reduce((sum,row)=>sum+sizes.reduce((n,key)=>n+quantity(row[key]),0),0);
   return <div className="sheet-print-only"><div className="sheet-paper sheet-paper-a4">
     <div className="sheet-top">
@@ -26,7 +43,7 @@ export default function SheetPrint({sheet}:{sheet:PrintableSheet}) {
       <div><div className="sheet-field"><strong>Composição</strong><span>{sheet.composition}</span></div><div className="sheet-field"><strong>Tecido:</strong><span>{sheet.fabric||''}</span></div></div>
     </div>
     <div className="sheet-middle">
-      <div className="sheet-field sheet-trims"><strong>Aviamentos</strong><span>{sheet.trims}</span></div>
+      <div className="sheet-field sheet-trims"><strong>Aviamentos</strong><span>{sheet.trims}</span>{inline&&<div className="trims-inline">{sheet.trimItems!.map((item,index)=><section key={index}><h4>{item.name}</h4><TrimTable item={item}/></section>)}</div>}</div>
       <div className="sheet-right">
         <div className="sheet-field"><strong>Oficina - Costureiro</strong><span>{sheet.assignedTailor}</span></div>
         <div className="sheet-field"><strong>Inf. p/ oficina</strong><span>{sheet.officeInstructions}</span></div>
@@ -42,5 +59,10 @@ export default function SheetPrint({sheet}:{sheet:PrintableSheet}) {
     </table>
     <div className="sheet-field sheet-finishing"><strong>Informações acabamento:</strong><span>{sheet.finishingInstructions}</span></div>
     <div className="sheet-field sheet-volumes"><strong>VOL</strong><span>{sheet.volumes||''}</span></div>
-  </div></div>;
+  </div>
+  {trimItems.length>0&&!inline&&<div className="sheet-trims-page">
+    <div className="trims-print-head"><h1>AVIAMENTOS</h1><div><span><b>O.C:</b> {sheet.oc}</span><span><b>REF:</b> {sheet.reference}</span><span><b>Modelo:</b> {sheet.model}</span><span><b>Costureiro:</b> {sheet.assignedTailor||'—'}</span></div></div>
+    {trimItems.map((item,index)=><section className="trims-print-item" key={index}><h2>{item.name}</h2><TrimTable item={item}/></section>)}
+  </div>}
+  </div>;
 }

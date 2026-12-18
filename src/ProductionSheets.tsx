@@ -5,7 +5,8 @@ import type { User } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, onSnapshot, query as firestoreQuery, serverTimestamp, setDoc, updateDoc, runTransaction, where, writeBatch, type Firestore } from 'firebase/firestore';
 import {KEY,TYPES,TAILORS,canSewType,normalizedGarmentType,parsePrice,currency,priceWithMauroMinimum,registeredPrice} from './lib/referencePrices';
 import { safeProviderMessage } from './lib/safeMessage';
-import SheetPrint from './SheetPrint';
+import SheetPrint, {type TrimItem} from './SheetPrint';
+import TrimsDialog from './TrimsDialog';
 import {reconcileEnfestoRowsAfterSheetEdit,type EnfestoColor,type FichaCor} from './lib/enfestoWorkflow';
 import ProductionCleanup from './ProductionCleanup';
 import {isProtectedProductionOc,normalizeOcNumber} from './lib/sheetOcSequence';
@@ -132,15 +133,18 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const [sendDates,setSendDates]=useState<Record<string,string>>({});
  const [reassignId,setReassignId]=useState<string|null>(null);
  const [replacementOffice,setReplacementOffice]=useState('');
- const [printSheet,setPrintSheet]=useState<FormData & {assignedTailor:string;piecePrice?:string}|null>(null);
+ const [printSheet,setPrintSheet]=useState<FormData & {assignedTailor:string;piecePrice?:string;trimItems?:TrimItem[]}|null>(null);
+ const [trimsAsk,setTrimsAsk]=useState<(FormData & {assignedTailor:string;piecePrice?:string})|null>(null);
  const [newRefPrice,setNewRefPrice]=useState('');
  const [pricesLoaded,setPricesLoaded]=useState(false);
  const fmtPrice=(raw:string)=>{const n=parsePrice(String(raw||''));return String(raw||'').trim()&&Number.isFinite(n)?currency(n):''};
  // O valor por peça vai na ficha impressa: o informado na distribuição, ou o cadastrado para a REF.
- const print=(sheet:FormData & {assignedTailor:string;piecePrice?:string})=>{
+ // Na distribuição, antes de imprimir abre o quadro de aviamentos (opcional): sai numa 2ª folha.
+ const askPrint=(sheet:FormData & {assignedTailor:string;piecePrice?:string})=>setTrimsAsk(sheet);
+ const print=(sheet:FormData & {assignedTailor:string;piecePrice?:string},trimItems:TrimItem[]=[])=>{
   const kind=normalizedGarmentType(sheet.pieceType||'');
   const raw=sheet.piecePrice||(getPrice({reference:sheet.reference} as Sheet,sheet.assignedTailor||'',kind)||registeredPrice(prices,sheet.reference,kind));
-  setPrintSheet({...sheet,piecePrice:fmtPrice(raw)});
+  setPrintSheet({...sheet,piecePrice:fmtPrice(raw),trimItems});
  };
  // REF nova: sem preço cadastrado em Preços padrão por REF.
  const refKey=normalizeReferenceNumber(form.reference).trim().toUpperCase();
@@ -588,7 +592,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
      <div className="sheet-card-actions">
       
       <button type="button" className="primary-button" disabled={busy||!selectedOffice||!Number.isFinite(parsePrice(value))} onClick={()=>void assign(s)}><Send size={16}/>{busy?'Enviando...':'Confirmar envio e criar OC'}</button>
-      <button type="button" className="outline-button" onClick={()=>print({...s,pieceType:type,assignedTailor:selectedOffice,piecePrice:value})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button>
+      <button type="button" className="outline-button" onClick={()=>askPrint({...s,pieceType:type,assignedTailor:selectedOffice,piecePrice:value})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button>
      </div>
      </div>
      </div>
@@ -612,7 +616,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
       {(()=>{const d=datesForSheet(s),left=daysUntil(d.due);const tone=d.delivered?'is-done':left===null?'':left<0?'is-late':left<=2?'is-soon':'is-ok';const note=d.delivered?'Entregue':left===null?'':left<0?`Atraso ${-left}d`:left===0?'Vence hoje':`Faltam ${left}d`;
        return <div className="sheet-dates" aria-label={`Datas da OC ${s.oc}`}><div><small>Enviada</small><strong>{d.sent||'—'}</strong></div><div><small>Prazo</small><strong>{d.due||'—'}</strong>{note&&<em className={tone}>{note}</em>}</div><div><small>Entrega</small><strong>{d.delivered||'Em aberto'}</strong></div></div>;})()}
       {reassignControl(s)}
-      <div className="sheet-card-actions"><button type="button" className="outline-button" onClick={()=>print({...s,assignedTailor:s.assignedTailor||''})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button></div>
+      <div className="sheet-card-actions"><button type="button" className="outline-button" onClick={()=>askPrint({...s,assignedTailor:s.assignedTailor||''})}><Printer size={16}/> BAIXAR / IMPRIMIR PDF</button></div>
      </article>)}
     </div></div>
    </details>)}
@@ -620,6 +624,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  </section>}
  {isAdmin&&initialTab==='create'&&<ProductionCleanup db={db} isAdmin={isAdmin}/>}
  {revisionConfirm&&createPortal(<div className="creator-confirm-overlay" role="presentation"><div className="creator-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="creator-confirm-title"><button type="button" className="creator-confirm-close" aria-label="Fechar confirmação" disabled={busy} onClick={()=>setRevisionConfirm(null)}><X size={19}/></button><div className="creator-confirm-icon"><ClipboardCheck size={27}/></div><span className="sheet-eyebrow">CONFIRMAR ALTERAÇÃO</span><h2 id="creator-confirm-title">Atualizar ficha de produção?</h2><div className="creator-confirm-identifiers"><div><small>ORDEM DE CORTE</small><strong>OC {revisionConfirm.oc}</strong></div><div><small>REFERÊNCIA</small><strong>{revisionConfirm.reference}</strong></div><div className="creator-confirm-model"><small>MODELO</small><strong>{revisionConfirm.model}</strong></div></div><p><strong>Etapa atual:</strong> {revisionConfirm.status}</p><p><strong>Quantidade:</strong> {revisionConfirm.oldQuantity.toLocaleString('pt-BR')} → {revisionConfirm.newQuantity.toLocaleString('pt-BR')} peças</p><p className="creator-confirm-warning">A ficha e o PDF serão atualizados para todos. Depois do Enfesto, o estoque e os valores financeiros não são alterados automaticamente; confira eventuais diferenças.</p><div className="creator-confirm-buttons"><button className="outline-button" type="button" disabled={busy} onClick={()=>setRevisionConfirm(null)}>Cancelar</button><button className="primary-button" type="button" disabled={busy} onClick={()=>void saveEditedEnfesto(true)}>{busy?'Salvando...':'Confirmar e salvar'}</button></div></div></div>,document.body)}
+ {trimsAsk&&<TrimsDialog colors={trimsAsk.colors} header={{oc:trimsAsk.oc,reference:trimsAsk.reference,model:trimsAsk.model}} onCancel={()=>setTrimsAsk(null)} onPrint={items=>{const sheet=trimsAsk;setTrimsAsk(null);print(sheet,items);}}/>}
  {printSheet&&createPortal(<SheetPrint sheet={printSheet}/>,document.body)}
  </section>;
 }
