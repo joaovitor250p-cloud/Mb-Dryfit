@@ -588,3 +588,11 @@
   .pay-week-table td, .pay-week-table td[data-label="Modelo"] { display: flex; justify-content: space-between; gap: 12px; min-width: 0; padding: 4px 0; border: 0; white-space: normal; text-align: right; }
   .pay-week-table td::before { content: attr(data-label); color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; text-align: left; }
 }
+
+/* Ficha impressa: envio e prazo ao lado da O.C., no mesmo estilo do campo */
+.sheet-print-only .sheet-oc-line { position: relative; }
+.sheet-print-only .sheet-oc-line .sheet-oc-dates { position: absolute; right: 1mm; top: 0.8mm; bottom: 0.8mm; display: flex; gap: 0; border-left: 0.3mm solid #1f2937; }
+.sheet-print-only .sheet-oc-line .sheet-oc-dates > div { display: flex; flex-direction: column; justify-content: center; padding: 0 2.2mm; min-width: 0; }
+.sheet-print-only .sheet-oc-line .sheet-oc-dates > div + div { border-left: 0.3mm solid #1f2937; }
+.sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-oc-line .sheet-oc-dates strong { margin: 0 !important; font-size: 8.5px !important; }
+.sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-oc-line .sheet-oc-dates span { font-size: 12px !important; font-weight: 700 !important; line-height: 1.1 !important; white-space: nowrap !important; }

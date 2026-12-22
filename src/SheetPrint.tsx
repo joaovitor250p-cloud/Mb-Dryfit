@@ -1,6 +1,8 @@
 // Uma única ficha visual para impressão (Nova Ficha, Distribuição e Ordem de Corte).
 // Campos legados permanecem opcionais para não quebrar fichas antigas do Firebase.
 export type SheetColorRow = { cor: string; p: string; m: string; g: string; gg: string; xg: string; detalhes: string };
+/** Envio = hoje (dia da impressão) e prazo = hoje + 10 dias, em dd/mm/aaaa. */
+export const printDates=(now=new Date())=>{const br=(d:Date)=>`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;return {sentDate:br(now),dueDate:br(new Date(now.getFullYear(),now.getMonth(),now.getDate()+10))};};
 export type TrimMode = 'sizes' | 'colors' | 'both';
 /** sizes: uma linha só com P a XG; colors: uma quantidade por cor (qty); both: cor × tamanho. */
 export type TrimItem = { name: string; mode: TrimMode; rows: { cor: string; p: string; m: string; g: string; gg: string; xg: string; qty?: string }[] };
@@ -11,6 +13,8 @@ export type PrintableSheet = {
   colors: SheetColorRow[]; assignedTailor: string;
   /** Valor por peça já formatado (ex.: R$ 4,50). Aparece junto da O.C. */
   piecePrice?: string;
+  /** Envio e prazo em dd/mm/aaaa, ao lado da O.C.: os da OC se já enviada; senão hoje e +10 dias. */
+  sentDate?: string; dueDate?: string;
   /** Aviamentos digitados na hora de imprimir: saem numa 2ª folha. */
   trimItems?: TrimItem[];
 };
@@ -47,7 +51,7 @@ export default function SheetPrint({sheet}:{sheet:PrintableSheet}) {
       <div className="sheet-right">
         <div className="sheet-field"><strong>Oficina - Costureiro</strong><span>{sheet.assignedTailor}</span></div>
         <div className="sheet-field"><strong>Inf. p/ oficina</strong><span>{sheet.officeInstructions}</span></div>
-        <div className="sheet-field"><strong>O.C:</strong><span>{sheet.oc}</span></div>
+        <div className="sheet-field sheet-oc-line"><strong>O.C:</strong><span>{sheet.oc}</span>{(sheet.sentDate||sheet.dueDate)&&<div className="sheet-oc-dates"><div><strong>Envio:</strong><span>{sheet.sentDate||'—'}</span></div><div><strong>Prazo:</strong><span>{sheet.dueDate||'—'}</span></div></div>}</div>
         <div className="sheet-field"><strong>Informações dos costureiros:</strong><span>{sheet.tailorInstructions}</span></div>
       </div>
     </div>

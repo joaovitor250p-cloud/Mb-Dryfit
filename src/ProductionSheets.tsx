@@ -5,7 +5,7 @@ import type { User } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, onSnapshot, query as firestoreQuery, serverTimestamp, setDoc, updateDoc, runTransaction, where, writeBatch, type Firestore } from 'firebase/firestore';
 import {KEY,TYPES,TAILORS,canSewType,normalizedGarmentType,parsePrice,currency,priceWithMauroMinimum,registeredPrice} from './lib/referencePrices';
 import { safeProviderMessage } from './lib/safeMessage';
-import SheetPrint, {type TrimItem} from './SheetPrint';
+import SheetPrint, {printDates, type TrimItem} from './SheetPrint';
 import TrimsDialog from './TrimsDialog';
 import {reconcileEnfestoRowsAfterSheetEdit,type EnfestoColor,type FichaCor} from './lib/enfestoWorkflow';
 import ProductionCleanup from './ProductionCleanup';
@@ -133,7 +133,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const [sendDates,setSendDates]=useState<Record<string,string>>({});
  const [reassignId,setReassignId]=useState<string|null>(null);
  const [replacementOffice,setReplacementOffice]=useState('');
- const [printSheet,setPrintSheet]=useState<FormData & {assignedTailor:string;piecePrice?:string;trimItems?:TrimItem[]}|null>(null);
+ const [printSheet,setPrintSheet]=useState<FormData & {assignedTailor:string;piecePrice?:string;trimItems?:TrimItem[];sentDate?:string;dueDate?:string}|null>(null);
  const [trimsAsk,setTrimsAsk]=useState<(FormData & {assignedTailor:string;piecePrice?:string})|null>(null);
  const [newRefPrice,setNewRefPrice]=useState('');
  const [pricesLoaded,setPricesLoaded]=useState(false);
@@ -147,7 +147,11 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
  const print=(sheet:FormData & {assignedTailor:string;piecePrice?:string},trimItems:TrimItem[]=[])=>{
   const kind=normalizedGarmentType(sheet.pieceType||'');
   const raw=sheet.piecePrice||(getPrice({reference:sheet.reference} as Sheet,sheet.assignedTailor||'',kind)||registeredPrice(prices,sheet.reference,kind));
-  setPrintSheet({...sheet,piecePrice:fmtPrice(raw),trimItems});
+  // Ficha já enviada: datas da OC (envio e prazo reais). Ainda não enviada: hoje e prazo de 10 dias.
+  const saved=sheets.find(item=>item.id===(sheet as {id?:string}).id);
+  const sentDates=saved?.status==='assigned'?datesForSheet(saved):null;
+  const dates=sentDates?.sent?{sentDate:sentDates.sent,dueDate:sentDates.due}:printDates();
+  setPrintSheet({...sheet,piecePrice:fmtPrice(raw),trimItems,...dates});
  };
  // REF nova: sem preço cadastrado em Preços padrão por REF.
  const refKey=normalizeReferenceNumber(form.reference).trim().toUpperCase();

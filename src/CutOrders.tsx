@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import SheetPrint, { type PrintableSheet, type SheetColorRow } from './SheetPrint';
+import SheetPrint, { printDates, type PrintableSheet, type SheetColorRow } from './SheetPrint';
 import { useContext, useEffect, useMemo, useState, useRef, type MouseEvent } from 'react';
 import type { User } from 'firebase/auth';
 import type { Firestore, DocumentData, UpdateData } from 'firebase/firestore';
@@ -770,7 +770,9 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         withdrawalDate:String(sheet.withdrawalDate||''),volumes:String(sheet.volumes||''),
         tailorInstructions:String(sheet.tailorInstructions||''),
         finishingInstructions:String(sheet.finishingInstructions||''),
-        colors,assignedTailor:String(sheet.assignedTailor||o.office||'')
+        colors,assignedTailor:String(sheet.assignedTailor||o.office||''),
+        // A OC já foi enviada: mostra a data real de envio e o prazo dela.
+        ...(o.sent.trim()?{sentDate:o.sent,dueDate:o.due}:printDates())
       });
     }catch(e){
       const code=String((e as {code?:string})?.code||'');
