@@ -189,6 +189,10 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
   const [tableWidth,setTableWidth]=useState(1640);
   const [pixByOffice,setPixByOffice]=useState<Map<string,string>>(new Map());
   const [monthlyDetailsOpen,setMonthlyDetailsOpen]=useState(false);
+  const [weekHistoryOpen,setWeekHistoryOpen]=useState(false);
+  const [openWeeks,setOpenWeeks]=useState<string[]>([]);
+  const [weekLimit,setWeekLimit]=useState(8);
+  const [weekSearch,setWeekSearch]=useState('');
   // Inclusões manuais ficam neste dispositivo e nesta sexta-feira; somente a confirmação
   // de pagamento altera o Firestore e sincroniza com os outros usuários.
   const paymentQueueStorageKey=`mb-referencias:${user.uid}:sexta-ocs-selecionadas-v1`;
@@ -703,7 +707,25 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
   // A consulta pontual respeita as regras: quem vê OCs só lê fichas já distribuídas.
   const [verifiedSheetIds,setVerifiedSheetIds]=useState<Set<string>>(()=>new Set());
   const sheetLookupCache=useRef(new Map<string,boolean>());
-  const sheetCandidates=useMemo(()=>[...new Set([...filtered.slice(0,count),...eligible].filter(hasNewProductionSheet).map(o=>o.id))],[filtered,count,eligible]);
+  // Histórico semanal: cada OC paga entra na semana (sexta-feira) da data em que foi paga.
+  // OCs "sem semana" não têm data de pagamento e por isso não aparecem aqui.
+  const weekHistory=useMemo(()=>{
+    const byWeek=new Map<string,Order[]>();
+    for(const o of rows){
+      const date=toISO(o.paidAt);
+      if(!paid(o)||!date)continue;
+      const week=friday(date);
+      const list=byWeek.get(week);
+      if(list)list.push(o);else byWeek.set(week,[o]);
+    }
+    return [...byWeek.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([week,list])=>({week,list:list.sort((a,b)=>a.oc.localeCompare(b.oc,'pt-BR',{numeric:true}))}));
+  },[rows]);
+  const weekQuery=weekSearch.trim().toLocaleUpperCase('pt-BR');
+  const matchedWeeks=useMemo(()=>!weekQuery?weekHistory:weekHistory.map(w=>({week:w.week,list:w.list.filter(o=>[o.oc,o.ref,o.model,officeLabel(o.office)].join(' ').toLocaleUpperCase('pt-BR').includes(weekQuery))})).filter(w=>w.list.length),[weekHistory,weekQuery]);
+  const shownWeeks=useMemo(()=>weekHistoryOpen?matchedWeeks.slice(0,weekLimit):[],[weekHistoryOpen,matchedWeeks,weekLimit]);
+  // Só confere a existência da ficha das semanas que estão abertas na tela.
+  const weekSheetOrders=useMemo(()=>shownWeeks.filter(w=>!!weekQuery||openWeeks.includes(w.week)).flatMap(w=>w.list),[shownWeeks,openWeeks,weekQuery]);
+  const sheetCandidates=useMemo(()=>[...new Set([...filtered.slice(0,count),...eligible,...weekSheetOrders].filter(hasNewProductionSheet).map(o=>o.id))],[filtered,count,eligible,weekSheetOrders]);
   useEffect(()=>{
     if(!pageActive){return;}
     let canceled=false;
@@ -866,6 +888,33 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         {canEdit&&g.list.some(o=>!reviewIds.has(o.id))&&<button disabled={busy} className="primary-button" onClick={()=>void markPaid(g.list.filter(o=>!reviewIds.has(o.id)))}>Confirmar pagamento das OCs conferidas da oficina</button>}
       </div></details>})}
       <button className="outline-button" onClick={()=>downloadCsv(eligible,'ENTREGUES_PENDENTES')}>Exportar relação de OCs pendentes</button>
+      <details className="pay-weeks" open={weekHistoryOpen} onToggle={e=>{if(e.target===e.currentTarget)setWeekHistoryOpen(e.currentTarget.open)}}>
+        <summary><CalendarDays size={18}/><span><strong>Histórico de pagamentos por semana</strong><small>{weekHistory.length} semana(s) com pagamentos registrados</small></span><ChevronDown size={18}/></summary>
+        {weekHistoryOpen&&<div className="pay-weeks-body">
+          <label className="pay-weeks-search"><Search size={17}/><input aria-label="Pesquisar no histórico de pagamentos" value={weekSearch} onChange={e=>setWeekSearch(e.target.value)} placeholder="Pesquisar OC, REF, modelo ou costureiro..."/></label>
+          {!shownWeeks.length&&<p className="pay-weeks-empty">{weekQuery?'Nenhum pagamento encontrado nesta busca.':'Ainda não há pagamentos registrados.'}</p>}
+          {shownWeeks.map(w=>{const open=!!weekQuery||openWeeks.includes(w.week);
+            const pieces=w.list.reduce((sum,o)=>sum+(Number.isFinite(num(o.qty))?num(o.qty):0),0),total=w.list.reduce((sum,o)=>sum+(Number.isFinite(num(o.total))?num(o.total):0),0);
+            return <section className="pay-week" key={w.week}>
+              <button type="button" className="pay-week-head" aria-expanded={open} onClick={()=>setOpenWeeks(list=>list.includes(w.week)?list.filter(x=>x!==w.week):[...list,w.week])}>
+                <span><strong>Semana de {toBR(after(w.week,-6))} a {toBR(w.week)}</strong><small>Pagamento de sexta-feira, {toBR(w.week)}</small></span>
+                <span className="pay-week-numbers"><em>{w.list.length} OC(s)</em><em>{pieces.toLocaleString('pt-BR')} peças</em><b>{brl(total)}</b></span>
+                <ChevronDown size={18}/>
+              </button>
+              {open&&<div className="pay-week-table"><table>
+                <thead><tr><th>OC</th><th>REF</th><th>Modelo / costureiro</th><th>Enviada</th><th>Entregue</th><th>Qtd.</th><th>Valor pago</th><th>Ficha</th></tr></thead>
+                <tbody>{w.list.map(o=><tr key={o.id}>
+                  <td data-label="OC"><b>{o.oc}</b></td><td data-label="REF">{o.ref||'—'}</td>
+                  <td data-label="Modelo"><span>{o.model||'—'}<small>{officeLabel(o.office)}</small></span></td>
+                  <td data-label="Enviada">{o.sent||'—'}</td><td data-label="Entregue">{o.deliveredAt||'—'}</td>
+                  <td data-label="Quantidade">{o.qty||'—'}</td><td data-label="Valor pago"><b>{money(o.total)}</b></td>
+                  <td data-label="Ficha">{hasVerifiedSheet(o)?<button type="button" className="order-ficha-button" disabled={!!loadingFicha} onClick={()=>void abrirFicha(o)}><Download size={14}/> Baixar</button>:<span className="pay-week-nosheet" title="Sem ficha">—</span>}</td>
+                </tr>)}</tbody>
+              </table></div>}
+            </section>})}
+          {matchedWeeks.length>shownWeeks.length&&<button type="button" className="outline-button" onClick={()=>setWeekLimit(n=>n+8)}>Ver semanas mais antigas ({matchedWeeks.length-shownWeeks.length})</button>}
+        </div>}
+      </details>
       {false&&review.length>0&&<details className="order-review"><summary><ShieldAlert size={17}/> {review.length} registros para conferir (não entram na soma)</summary>{review.slice(0,150).map(o=><p key={o.id}>OC {o.oc} — {officeLabel(o.office)}: {o.paidAt?'já possui data de pagamento':!toISO(o.deliveredAt)?'data de entrega ausente ou inválida':'valor a pagar ausente ou zerado'}.</p>)}</details>}
     </section>:<>
       <details className="order-history-archive"><summary><CalendarDays size={16}/> Histórico de pagamentos por mês <ChevronDown size={16}/></summary>

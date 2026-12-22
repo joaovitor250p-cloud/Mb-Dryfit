@@ -555,3 +555,36 @@
 .trims-dialog .trims-table td input::placeholder { color: #b6b0d6; }
 .trims-dialog .trims-table td { padding: 6px; }
 .sheets-page .sheet-print-hint { flex-basis: 100%; color: #b87400; font-weight: 700; font-size: 12px; }
+
+/* Pagamentos: histórico separado por semana */
+.pay-weeks { margin-top: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text); }
+.pay-weeks > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.pay-weeks > summary::-webkit-details-marker { display: none; }
+.pay-weeks > summary span { flex: 1; display: flex; flex-direction: column; }
+.pay-weeks > summary small, .pay-week-head small { color: var(--muted); font-size: 12px; }
+.pay-weeks-body { display: grid; gap: 10px; padding: 0 14px 14px; }
+.pay-weeks-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.pay-weeks-search input { flex: 1; min-width: 0; padding: 11px 0; border: 0; background: none; color: var(--text); outline: none; }
+.pay-weeks-empty { margin: 0; color: var(--muted); }
+.pay-week { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel2); }
+.pay-week-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.pay-week-head > span:first-child { flex: 1 1 200px; display: flex; flex-direction: column; }
+.pay-week-numbers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pay-week-numbers em { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 700; }
+.pay-week-numbers b { font-size: 15px; color: #0d8969; }
+.pay-week-table { overflow-x: auto; border-top: 1px solid var(--line); background: var(--panel); container-type: inline-size; }
+.pay-week-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pay-week-table th, .pay-week-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.pay-week-table th { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pay-week-table td[data-label="Modelo"] { white-space: normal; min-width: 130px; }
+.pay-weeks .pay-week-table .order-ficha-button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: 0; padding: 5px 9px; font-size: 12px; white-space: nowrap; }
+.pay-week-table td[data-label="Modelo"] small { display: block; color: var(--muted); }
+.pay-week-table tbody tr:last-child td { border-bottom: 0; }
+.pay-week-nosheet { color: var(--muted); font-size: 12px; }
+@container (max-width: 600px) {
+  .pay-week-table thead { display: none; }
+  .pay-week-table table, .pay-week-table tbody, .pay-week-table tr, .pay-week-table td { display: block; }
+  .pay-week-table tr { padding: 8px 12px; border-bottom: 2px solid var(--line); }
+  .pay-week-table td, .pay-week-table td[data-label="Modelo"] { display: flex; justify-content: space-between; gap: 12px; min-width: 0; padding: 4px 0; border: 0; white-space: normal; text-align: right; }
+  .pay-week-table td::before { content: attr(data-label); color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; text-align: left; }
+}
