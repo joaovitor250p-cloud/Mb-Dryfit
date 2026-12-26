@@ -596,3 +596,6 @@
 .sheet-print-only .sheet-oc-line .sheet-oc-dates > div + div { border-left: 0.3mm solid #1f2937; }
 .sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-oc-line .sheet-oc-dates strong { margin: 0 !important; font-size: 8.5px !important; }
 .sheet-print-only .sheet-paper.sheet-paper-a4 .sheet-field.sheet-oc-line .sheet-oc-dates span { font-size: 12px !important; font-weight: 700 !important; line-height: 1.1 !important; white-space: nowrap !important; }
+
+/* OC paga: pagamento definitivo, sem editar/excluir */
+.order-paid-lock{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#e7f6ec;color:#166534;font-size:11px;font-weight:700;white-space:nowrap}

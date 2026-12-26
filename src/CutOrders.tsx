@@ -7,7 +7,7 @@ import { collection, doc, getDoc, getDocs, query as fsQuery, where, runTransacti
 import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, Clock3, Copy, Download, Edit3, Filter, Plus, Search, ShieldAlert, Trash2, Wallet, X } from 'lucide-react';
 import { MODEL_TYPE_OPTIONS, matchesModelSearch, matchesModelType, type ModelType } from './lib/modelTypes';
 import { PageActiveContext, readPageMemory, usePageMemory } from './lib/pageMemory';
-import {isProtectedProductionOc} from './lib/sheetOcSequence';
+import {isPaymentLocked, isProtectedProductionOc, sameOcNumber} from './lib/sheetOcSequence';
 import { safeProviderMessage } from './lib/safeMessage';
 import { describeChanges, logActivity } from './lib/activityLog';
 import { currentAccountingMonth as monthNow, accountingMonthLabel as monthLabel, paymentMonth as monthOfPaidDate } from './lib/monthlyAccounting';
@@ -59,6 +59,8 @@ const done=(o:Order)=>o.status.trim().toUpperCase()==='ENTREGUE';
 // O campo due original nunca é alterado por esta regra.
 const overdue=(o:Order, referenceDate:string)=>!done(o)&&!!toISO(o.due)&&toISO(o.due)<referenceDate;
 const paid=(o:Order)=>o.paymentDone.trim().toUpperCase()==='OK';
+const locked=(o:Order)=>isPaymentLocked(o);
+const lockedMessage=(o:Order)=>`A OC ${o.oc} já foi paga em ${o.paidAt}. Pagamento confirmado é definitivo: não pode ser desfeito, alterado nem excluído.`;
 const calcDiscount=(o:Order):number|null=>o.defects.trim()&&o.discountPiece.trim()&&Number.isFinite(num(o.defects))&&Number.isFinite(num(o.discountPiece))?integer(o.defects)*num(o.discountPiece):null;
 const calcNet=(o:Order):number|null=>o.qty.trim()&&o.piecePrice.trim()&&Number.isFinite(num(o.qty))&&Number.isFinite(num(o.piecePrice))?Math.max(0,integer(o.qty)*num(o.piecePrice)-(Number.isFinite(num(o.discountTotal))?num(o.discountTotal):0)):null;
 const recalc=(o:Order):Order=>{const v={...o},discount=calcDiscount(v);if(discount!==null)v.discountTotal=moneyText(discount);const net=calcNet(v);if(!v.manualTotal&&net!==null)v.total=moneyText(net);return v};
@@ -345,7 +347,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     }catch(e){notify('Falha na transferência: '+safeProviderMessage(e),true)}
     finally{setBusy(false)}
   };
-  const open=(o?:Order)=>{if(!canEdit)return;priceEditedByUser.current=!!o?.piecePrice?.trim();setAlert('');setNotice('');setEditing(o||null);setDraft(o?{...o}:{...fresh(),id:'',status:'EM ANDAMENTO',paymentDone:'',source:'manual',manualTotal:false})};
+  const open=(o?:Order)=>{if(!canEdit)return;if(o&&locked(o)){notify(lockedMessage(o),true);return;}priceEditedByUser.current=!!o?.piecePrice?.trim();setAlert('');setNotice('');setEditing(o||null);setDraft(o?{...o}:{...fresh(),id:'',status:'EM ANDAMENTO',paymentDone:'',source:'manual',manualTotal:false})};
   const unlock=(event:MouseEvent, o:Order)=>{if(canEdit&&event.detail>=3)open(o)};
   const queuePayment=(o:Order,date=fridayDate)=>{
     setPaymentQueue(previous=>({...previous,[date]:[...new Set([...(previous[date]||[]),o.id])]}));
@@ -376,7 +378,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
   };
   const addPaymentOC=(o:Order)=>{
     if(!canEdit||busy)return;
-    if(paid(o))return notify(`A OC ${o.oc} já está paga. Use “Desmarcar pagamento” antes de adicioná-la novamente.`,true);
+    if(paid(o))return notify(locked(o)?lockedMessage(o):`A OC ${o.oc} está marcada como sem pagamento.`,true);
     if(!done(o)){
       if(window.confirm(`A OC ${o.oc} está EM ANDAMENTO. Para incluí-la na sexta-feira, ela deve estar ENTREGUE. Abrir a edição para conferir a entrega?`))open(o);
       return;
@@ -440,7 +442,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         if(!current.exists())throw Error('A OC não existe mais. Atualize a planilha.');
         const data=current.data();
         if(String(data.paymentDone||'').trim().toUpperCase()==='OK')
-          throw Error('Esta OC já foi paga. Desmarque o pagamento antes de ajustar a entrega e os defeitos.');
+          throw Error('Esta OC já foi paga. Pagamento confirmado é definitivo e não pode ser alterado.');
         if(String(data.status||'').trim().toUpperCase()!=='ENTREGUE')
           throw Error('A OC não está mais marcada como ENTREGUE.');
         if(['qty','piecePrice','total','deliveredAt','defects','discountPiece','discountTotal'].some(k=>String(data[k]??'')!==String(order[k as DataField])))
@@ -466,31 +468,6 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     }catch(e){notify('Não foi possível salvar a conferência: '+errorText(e),true)}
     finally{setBusy(false)}
   };
-  const undoPaid=async(o:Order)=>{
-    if(!canEdit||busy||!paid(o))return;
-    if(!window.confirm(`DESMARCAR PAGAMENTO da OC ${o.oc} (${officeLabel(o.office)})?\\nValor registrado: ${money(o.total)}. Data: ${o.paidAt||'não informada'}.\\nO status voltará para PENDENTE e a data será apagada. Isso NÃO estorna nenhuma transferência bancária.`))return;
-    setBusy(true);
-    try{
-      const ref=doc(db,'cut_orders',o.id),audit=doc(collection(db,'audit_log'));
-      await runTransaction(db,async transaction=>{
-        const current=await transaction.get(ref);
-        if(!current.exists())throw Error('OC não encontrada. Atualize a planilha.');
-        const data=current.data();
-        if(String(data.paymentDone||'').trim().toUpperCase()!=='OK')throw Error('O pagamento já foi desmarcado em outro aparelho.');
-        if(String(data.paidAt||'')!==o.paidAt)throw Error('A data deste pagamento mudou. Atualize antes de desmarcar.');
-        transaction.update(ref,{paymentDone:'',paidAt:'',updatedAt:serverTimestamp(),updatedBy:user.uid});
-        transaction.set(audit,{
-          actorUid:user.uid,actorEmail:user.email||'',action:'desmarcou_pagamento_oc',
-          modelName:`OC ${o.oc} — ${officeLabel(o.office)}`,
-          before:{paymentDone:'OK',paidAt:o.paidAt,total:o.total},
-          after:{paymentDone:'',paidAt:''},at:serverTimestamp()
-        });
-      });
-      notify(`Pagamento da OC ${o.oc} desmarcado. A data foi apagada e a OC voltou a PENDENTE. Nenhuma transferência bancária foi realizada.`);
-    }catch(e){notify('Não foi possível desmarcar: '+errorText(e),true)}
-    finally{setBusy(false)}
-  };
-
   const fieldChange=(key:DataField,value:string)=>{
     if(key==='piecePrice')priceEditedByUser.current=true;
     if(key==='ref')priceEditedByUser.current=false;
@@ -531,7 +508,8 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     const delivered=done(row)&&!done(previous);
     void logActivity(db,user,{action:delivered?'oc_entregue':'oc_editada',label,summary:(delivered?`Marcou a ${label} como ENTREGUE${row.paymentEligibleFrom===NO_PAYMENT?' (sem pagamento)':''}. `:`Editou a ${label}. `)+(diff.text?diff.text+'.':'Nenhum campo mudou.'),before:diff.before,after:diff.after});
   };
-  const save=async(override?:Order)=>{const activeDraft=override||draft;let activeEditing=override||editing;if(!activeDraft||!canEdit||busy)return;const typed=recalc({...activeDraft,office:canonicalWorkshopName(activeDraft.office)});
+  const save=async(override?:Order)=>{const activeDraft=override||draft;let activeEditing=override||editing;if(!activeDraft||!canEdit||busy)return;
+    if(activeEditing){const current=rows.find(o=>o.id===activeEditing!.id)||activeEditing;if(locked(current))return notify(lockedMessage(current),true);}const typed=recalc({...activeDraft,office:canonicalWorkshopName(activeDraft.office)});
     // “Sem pagamento”: a OC fica PAGA, mas sem data, então não entra em nenhuma semana nem mês de pagamento.
     const noWeek=typed.status.trim().toUpperCase()==='ENTREGUE'&&typed.paymentEligibleFrom===NO_PAYMENT;
     const wasNoWeek=!!activeEditing&&activeEditing.paymentEligibleFrom===NO_PAYMENT&&paid(activeEditing)&&!activeEditing.paidAt.trim();
@@ -551,7 +529,10 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
       return notify('A quantidade de defeitos não pode superar a quantidade de peças desta OC.',true);
     if(num(row.defects)>0&&!(num(row.discountPiece)>0))
       return notify('Informe o desconto por peça defeituosa antes de salvar.',true);
-    if(!activeEditing&&rows.some(o=>o.oc.trim()===row.oc.trim()))return notify('Esse número de OC já existe. Confira antes de criar outro registro.',true);
+    if(!activeEditing||!sameOcNumber(activeEditing.oc,row.oc)){
+      const duplicate=rows.find(o=>o.id!==activeEditing?.id&&sameOcNumber(o.oc,row.oc));
+      if(duplicate)return notify(locked(duplicate)?`A OC ${duplicate.oc} já foi paga em ${duplicate.paidAt}. Esse número está bloqueado e não pode ser cadastrado de novo.`:`O número de OC ${duplicate.oc} já existe. Confira antes de criar outro registro.`,true);
+    }
     if(row.paymentDone==='OK'&&row.paymentEligibleFrom!==NO_PAYMENT&&!paymentAvailable(row,friday(today())))return notify('Esta OC foi adiada para a próxima semana.',true);
     // Preencher um nome que faltava salva direto, junto com o restante do formulário.
     // As regras só aceitam o nome numa gravação própria, feita antes das demais.
@@ -784,6 +765,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
   const removeOrder=async()=>{
     if(!isAdmin||!deleteTarget||busy)return;
     const target=deleteTarget;
+    if(locked(rows.find(o=>o.id===target.id)||target)){setDeleteTarget(null);return notify(lockedMessage(target),true);}
     setBusy(true);
     try{
       await deleteDoc(doc(db,'cut_orders',target.id));
@@ -795,6 +777,8 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
     finally{setBusy(false);}
   };
   const markPaid=async(items:Order[])=>{if(!canEdit||busy||!items.length)return;
+    {const repeated=items.find((o,index)=>rows.some(r=>r.id!==o.id&&locked(r)&&sameOcNumber(r.oc,o.oc))||items.some((other,k)=>k<index&&sameOcNumber(other.oc,o.oc)));
+     if(repeated)return notify(`A OC ${repeated.oc} já tem um pagamento registrado com esse mesmo número. O pagamento foi bloqueado para não pagar duas vezes.`,true);}
     const invalid=items.find(o=>!done(o)||paid(o)||!paymentAvailable(o,fridayDate)||!toISO(o.deliveredAt)||toISO(o.deliveredAt)>fridayDate
       ||!(num(o.total)>0)||!/^\d{1,12}$/.test(o.qty.trim())||!(Number(o.qty)>0)
       ||(num(o.defects)>0&&!(num(o.discountPiece)>0)));
@@ -851,7 +835,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
           {paymentMatches.map(o=><div className="order-manual-row" key={o.id}>
             <div><strong>OC {o.oc}{o.ref?` · REF ${o.ref}`:''} — {o.model}</strong><small>{officeLabel(o.office)} · {o.qty||'Sem quantidade'} peças · Entregue: {o.deliveredAt||'sem data'} · {money(o.total)} · {done(o)?'ENTREGUE':'EM ANDAMENTO'}</small>
               {num(o.defects)>0&&<small>{o.defects} com defeito · Desconto por peça: {money(o.discountPiece)} · Total descontado: {money(o.discountTotal)}</small>}</div>
-            {paid(o)?<button type="button" className="outline-button" disabled={busy} onClick={()=>void undoPaid(o)}>Desmarcar pago</button>
+            {paid(o)?<span className="order-paid-lock">{locked(o)?`🔒 Paga em ${o.paidAt}`:'Sem pagamento'}</span>
               :<button type="button" className="outline-button" disabled={busy} onClick={()=>addPaymentOC(o)}>{eligible.some(item=>item.id===o.id)?'Conferir / localizar':'Adicionar / conferir'}</button>}
           </div>)}
         </div>}
@@ -924,7 +908,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
         <div className="order-month-history-heading"><div><strong>Histórico de pagamentos por mês</strong><small>Pagamentos concluídos saem da lista da semana e ficam salvos neste histórico e na OC original.</small></div><label>Consultar mês <select aria-label="Mês do histórico de pagamentos" value={paymentMonth} onChange={e=>selectMonth(e.target.value)}>{monthOptions.map(month=><option key={month} value={month}>{monthLabel(month)}{month===monthNow()?' · atual':''}</option>)}</select></label></div>
         <div className="order-month-history-numbers"><div><small>OCs pagas em {monthLabel(paymentMonth)}</small><strong>{monthlyPaid.length}</strong></div><div><small>Total registrado como pago</small><strong>{brl(monthlyTotal)}</strong></div></div>
         <details className="order-month-details" onToggle={e=>setMonthlyDetailsOpen(e.currentTarget.open)}><summary>Ver pagamentos registrados neste mês ({monthlyPaid.length})</summary>
-          {monthlyDetailsOpen&&(monthlyPaid.length?monthlyPaid.map(o=><div className="order-office-line" key={o.id}><span>OC {o.oc}{o.ref?` · REF ${o.ref}`:''} · {officeLabel(o.office)} · {o.paidAt}</span><strong>{money(o.total)}</strong>{canEdit&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void undoPaid(o)}>Desmarcar pagamento</button>}</div>):<p>Nenhum pagamento registrado neste mês.</p>)}
+          {monthlyDetailsOpen&&(monthlyPaid.length?monthlyPaid.map(o=><div className="order-office-line" key={o.id}><span>OC {o.oc}{o.ref?` · REF ${o.ref}`:''} · {officeLabel(o.office)} · {o.paidAt}</span><strong>{money(o.total)}</strong><span className="order-paid-lock">🔒</span></div>):<p>Nenhum pagamento registrado neste mês.</p>)}
         </details>
       </div>
 
@@ -933,7 +917,7 @@ export default function CutOrders({db,user,canEdit,canReassignTailor,isAdmin}:Pr
       <div className="order-summary-head"><strong>Resumo das OCs</strong><span>Role a barra horizontal para consultar as informações à direita.</span></div>
       <div className="order-helper"><span>{filtered.length} OCs encontradas · exibindo {Math.min(count,filtered.length)} {loading?'· carregando...':''}</span><span><Edit3 size={14}/> Para editar: <strong>3 cliques/toques</strong> no registro ou <strong>Editar</strong> com um toque</span></div>
       <div className="order-scrollbar-top" ref={railRef} tabIndex={0} role="region" onScroll={e=>scrollRail(e.currentTarget.scrollLeft)} aria-label="Barra horizontal para navegar nas colunas"><div style={{width:tableWidth,height:1}}/></div>
-      <div className="order-scroll" ref={tableRef} onScroll={e=>scrollBody(e.currentTarget.scrollLeft)}><table className="order-table"><thead><tr>{cols.summary.map(k=><th key={k}>{names[k]}</th>)}<th>Ações</th></tr></thead><tbody>{filtered.slice(0,count).map(o=><tr key={o.id} onClick={e=>unlock(e,o)} title="Três cliques/toques no registro ou use o botão Editar">{cols.summary.map(k=><td key={k} data-label={names[k]} className={k==='model'?'order-model':''}>{k==='paymentDone'?<span className={paid(o)?'order-paid':o.paymentEligibleFrom===NO_PAYMENT?'order-nopay':'order-pending'}>{paid(o)?'Pago':o.paymentEligibleFrom===NO_PAYMENT?'Sem pagamento':'Pendente'}</span>:k==='status'?overdue(o,currentDate)?<span className="order-overdue" title={`Prazo vencido em ${o.due}`}>Atrasado</span>:<span className={done(o)?'order-done':'order-progress'}>{done(o)?'Entregue':'Em andamento'}</span>:moneyKeys.has(k)?money(o[k]):o[k]||'—'}</td>)}<td className="order-editcell">{canEdit&&paid(o)&&<button type="button" className="order-unpay-inline" title="Desmarcar pagamento registrado" disabled={busy} onClick={e=>{e.stopPropagation();void undoPaid(o)}}>Desmarcar pago</button>}{canEdit&&<button type="button" className={done(o)?'order-delivered-inline is-done':'order-delivered-inline'} title={done(o)?`OC ${o.oc} já marcada como entregue`:`Marcar OC ${o.oc} como entregue`} aria-label={`Marcar OC ${o.oc} como entregue`} disabled={busy||done(o)} onClick={e=>{e.stopPropagation();void markDelivered(o)}}><CheckCircle2 size={14}/>{done(o)?'ENTREGUE':'ENTREGAR'}</button>}{canEdit?<button type="button" title="Editar esta OC com um toque" aria-label={`Editar OC ${o.oc}`} onClick={e=>{e.stopPropagation();open(o)}}><Edit3 size={13}/> Editar</button>:<span>Consulta</span>}{hasVerifiedSheet(o)&&<button type="button" className="order-ficha-button" title={`Abrir ficha enviada ao costureiro da OC ${o.oc} para salvar em PDF`} aria-label={`Ficha OC ${o.oc}`} disabled={!!loadingFicha} onClick={e=>{e.stopPropagation();void abrirFicha(o)}}><Download size={13}/> {loadingFicha===o.id?'Abrindo...':'Ficha'}</button>}{isAdmin&&<button type="button" className="order-delete-button" title={`Excluir a OC ${o.oc}`} aria-label={`Excluir OC ${o.oc}`} disabled={busy} onClick={e=>{e.stopPropagation();setDeleteTarget(o)}}><Trash2 size={13}/> Excluir</button>}</td></tr>)}</tbody></table></div>
+      <div className="order-scroll" ref={tableRef} onScroll={e=>scrollBody(e.currentTarget.scrollLeft)}><table className="order-table"><thead><tr>{cols.summary.map(k=><th key={k}>{names[k]}</th>)}<th>Ações</th></tr></thead><tbody>{filtered.slice(0,count).map(o=><tr key={o.id} onClick={e=>unlock(e,o)} title="Três cliques/toques no registro ou use o botão Editar">{cols.summary.map(k=><td key={k} data-label={names[k]} className={k==='model'?'order-model':''}>{k==='paymentDone'?<span className={paid(o)?'order-paid':o.paymentEligibleFrom===NO_PAYMENT?'order-nopay':'order-pending'}>{paid(o)?'Pago':o.paymentEligibleFrom===NO_PAYMENT?'Sem pagamento':'Pendente'}</span>:k==='status'?overdue(o,currentDate)?<span className="order-overdue" title={`Prazo vencido em ${o.due}`}>Atrasado</span>:<span className={done(o)?'order-done':'order-progress'}>{done(o)?'Entregue':'Em andamento'}</span>:moneyKeys.has(k)?money(o[k]):o[k]||'—'}</td>)}<td className="order-editcell">{locked(o)&&<span className="order-paid-lock" title={`Paga em ${o.paidAt}. Pagamento definitivo.`}>🔒 Paga</span>}{canEdit&&<button type="button" className={done(o)?'order-delivered-inline is-done':'order-delivered-inline'} title={done(o)?`OC ${o.oc} já marcada como entregue`:`Marcar OC ${o.oc} como entregue`} aria-label={`Marcar OC ${o.oc} como entregue`} disabled={busy||done(o)} onClick={e=>{e.stopPropagation();void markDelivered(o)}}><CheckCircle2 size={14}/>{done(o)?'ENTREGUE':'ENTREGAR'}</button>}{locked(o)?null:canEdit?<button type="button" title="Editar esta OC com um toque" aria-label={`Editar OC ${o.oc}`} onClick={e=>{e.stopPropagation();open(o)}}><Edit3 size={13}/> Editar</button>:<span>Consulta</span>}{hasVerifiedSheet(o)&&<button type="button" className="order-ficha-button" title={`Abrir ficha enviada ao costureiro da OC ${o.oc} para salvar em PDF`} aria-label={`Ficha OC ${o.oc}`} disabled={!!loadingFicha} onClick={e=>{e.stopPropagation();void abrirFicha(o)}}><Download size={13}/> {loadingFicha===o.id?'Abrindo...':'Ficha'}</button>}{isAdmin&&!locked(o)&&<button type="button" className="order-delete-button" title={`Excluir a OC ${o.oc}`} aria-label={`Excluir OC ${o.oc}`} disabled={busy} onClick={e=>{e.stopPropagation();setDeleteTarget(o)}}><Trash2 size={13}/> Excluir</button>}</td></tr>)}</tbody></table></div>
       <div className="order-foot"><span>Você pode rolar a tabela para ver todas as colunas.</span>{count<filtered.length&&<div><button className="outline-button" onClick={()=>setCount(n=>n+PAGE)}>Mostrar mais 75</button><button className="outline-button" onClick={()=>setCount(filtered.length)}>Mostrar todas ({filtered.length})</button></div>}</div>
     </>}
     {deliveryTarget&&pageActive&&createPortal(<div className="order-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setDeliveryTarget(null)}}><section className="order-drawer" role="dialog" aria-modal="true" aria-label="Confirmar entrega e semana de pagamento"><header><div><span className="order-eyebrow">CONFIRMAR ENTREGA</span><h2>OC {deliveryTarget.oc} · REF {deliveryTarget.ref}</h2><p>{deliveryTarget.model} · {officeLabel(deliveryTarget.office)}</p></div><button type="button" className="outline-button" disabled={busy} onClick={()=>setDeliveryTarget(null)}><X size={17}/></button></header><p>A ficha será marcada como entregue. E o pagamento?</p><footer className="order-delivery-choices"><button type="button" className="outline-button" disabled={busy} onClick={()=>{const order=deliveryTarget;setDeliveryTarget(null);void save({...order,status:'ENTREGUE',deliveredFlag:'OK',deliveredAt:order.deliveredAt||toBR(today()),paymentEligibleFrom:NO_PAYMENT})}}>Entregue e já pago, sem semana</button><button type="button" className="outline-button" disabled={busy} onClick={()=>{const order=deliveryTarget;setDeliveryTarget(null);void save({...order,status:'ENTREGUE',deliveredFlag:'OK',deliveredAt:order.deliveredAt||toBR(today()),paymentEligibleFrom:nextMonday(toISO(order.deliveredAt)||today())})}}>Pagar na próxima semana ({toBR(nextMonday(toISO(deliveryTarget.deliveredAt)||today()))})</button><button type="button" className="primary-button" disabled={busy} onClick={()=>{const order=deliveryTarget;setDeliveryTarget(null);void save({...order,status:'ENTREGUE',deliveredFlag:'OK',deliveredAt:order.deliveredAt||toBR(today()),paymentEligibleFrom:''})}}>Pagar nesta semana</button></footer><small>A escolha não marca a OC como paga.</small></section></div>,document.body)}

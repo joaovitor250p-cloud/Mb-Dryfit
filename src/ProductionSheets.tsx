@@ -9,7 +9,7 @@ import SheetPrint, {printDates, type TrimItem} from './SheetPrint';
 import TrimsDialog from './TrimsDialog';
 import {reconcileEnfestoRowsAfterSheetEdit,type EnfestoColor,type FichaCor} from './lib/enfestoWorkflow';
 import ProductionCleanup from './ProductionCleanup';
-import {isProtectedProductionOc,normalizeOcNumber} from './lib/sheetOcSequence';
+import {isPaymentLocked,isProtectedProductionOc,normalizeOcNumber,sameOcNumber} from './lib/sheetOcSequence';
 import {garmentTypeFromCatalog,lookupReference,normalizeColorName,normalizeReferenceNumber,upperField,type RefCatalogModel} from './lib/sheetCatalogAutofill';
 import { PageActiveContext } from './lib/pageMemory';
 import {nextProductionOc} from './lib/sheetOcSequence';
@@ -239,7 +239,8 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
     getDocs(firestoreQuery(collection(db,'production_sheets'),where('oc','==',form.oc.trim()))),
     canViewOrders?getDocs(firestoreQuery(collection(db,'cut_orders'),where('oc','==',form.oc.trim()))):Promise.resolve(null)
   ]);
-  if(existingSheets.docs.some(document=>document.id!==editingId)||(existingOrders&&!existingOrders.empty)){
+  const sameNumber=sheets.some(item=>item.id!==editingId&&sameOcNumber(item.oc,form.oc))||orderOcs.some(oc=>sameOcNumber(oc,form.oc));
+  if(sameNumber||existingSheets.docs.some(document=>document.id!==editingId)||(existingOrders&&!existingOrders.empty)){
    setError('A OC '+form.oc+' já existe. Use a próxima OC disponível antes de criar outra ficha.');
    setBusy(false);return;
   }
@@ -314,6 +315,9 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
       if(byOc.length===1){found=byOc[0] as typeof found;orderRef=byOc[0].ref;}
      }
      if(!found.exists())orderNote=' Atenção: não achei a OC em OCs e Pagamentos para atualizar.';
+     else if(isPaymentLocked(found.data())){
+      orderNote=' A OC '+original.oc+' já foi paga em '+String(found.data().paidAt||'')+'. Pagamento confirmado é definitivo: quantidade e valor em OCs e Pagamentos não foram alterados.';
+     }
      else{
       const old=found.data();
       const patch:{[key:string]:string|ReturnType<typeof serverTimestamp>}={qty:String(newQty),ref:normalized.reference,model:normalized.model,updatedAt:serverTimestamp(),updatedBy:user.uid};
@@ -350,6 +354,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
    :[];
  if(legacyOrders.length>1)throw Error('Existem várias OCs financeiras com número '+s.oc+'. Confira os documentos antes de distribuir.');
  const legacy=legacyOrders[0];
+ if(!isProtectedProductionOc(s.oc)&&orderOcs.some(oc=>sameOcNumber(oc,s.oc)))throw Error('Já existe uma OC com o número '+s.oc+' em OCs e Pagamentos. Número repetido é bloqueado para não gerar pagamento em dobro.');
  if(legacy){
   const oldStatus=String(legacy.data().status||'').trim().toUpperCase();
   const oldOffice=canonicalWorkshopName(String(legacy.data().office||''));
@@ -409,6 +414,7 @@ export default function ProductionSheets({db,user,catalogModels,canEdit,canDistr
    if(!sheetSnap.exists()||sheetSnap.data().status!=='assigned'||sheetSnap.data().oc!==s.oc)throw Error('Ficha alterada por outro usuário. Atualize.');
    if(!orderSnap?.exists())throw Error('OC financeira não localizada. Para fichas antigas, é necessário acesso de leitura a OCs e Pagamentos.');
    const orderData=orderSnap.data();
+   if(isPaymentLocked(orderData))throw Error('A OC '+s.oc+' já foi paga em '+String(orderData.paidAt||'')+'. Pagamento confirmado é definitivo: a OC está bloqueada.');
    if(String(orderData.oc||'')!==s.oc)throw Error('A OC financeira não corresponde à ficha.');
    // Mesmo uma OC entregue pode ter o responsável corrigido pelo dono; não alteramos status nem pagamentos.
    if(workshopKey(canonicalWorkshopName(String(sheetSnap.data().assignedTailor||'')))!==workshopKey(current))
