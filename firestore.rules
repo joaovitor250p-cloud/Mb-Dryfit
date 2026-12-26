@@ -565,6 +565,14 @@ service cloud.firestore {
         && d.createdBy is string;
     }
 
+    // Pagamento confirmado (Pago com data) é definitivo: a OC não pode mais
+    // ser alterada nem excluída por ninguém, nem pelo administrador.
+    function paymentLocked() {
+      return resource.data.get('paymentDone', '') in ['OK', 'ok', 'Ok']
+        && resource.data.get('paidAt', '') is string
+        && resource.data.get('paidAt', '') != '';
+    }
+
     match /cut_orders/{orderId} {
 
       allow get: if canView('orders') || (canReassignTailor()
@@ -584,7 +592,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
 
-      allow update: if (
+      allow update: if !paymentLocked() && ((
         // Esta condição vem primeiro: numa troca de nome, a validação longa
         // abaixo estouraria o limite de expressões e recusaria a gravação.
         request.resource.data.office == resource.data.office
@@ -628,9 +636,9 @@ service cloud.firestore {
         && request.resource.data.office != resource.data.office
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time
-      );
+      ));
 
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() && !paymentLocked();
     }
 
     function validExpense() {
