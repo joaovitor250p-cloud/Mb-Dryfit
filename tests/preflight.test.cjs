@@ -83,11 +83,11 @@ test('exclusão de OC exige confirmação e a regra do Firestore permite somente
   const orders=source('src/CutOrders.tsx'), rules=source('firestore.rules');
   assert.match(orders,/setDeleteTarget\(o\)/);
   assert.match(orders,/setDeleteTarget\(editing\)/);
-  assert.match(orders,/isAdmin&&<button[^>]*order-delete-button/);
+  assert.match(orders,/isAdmin&&!locked\(o\)&&<button[^>]*order-delete-button/);
   assert.match(orders,/role=\"alertdialog\"/);
   assert.match(orders,/Excluir a OC \{deleteTarget\.oc\}\?/);
   assert.match(orders,/await deleteDoc\(doc\(db,'cut_orders',target\.id\)\)/);
-  assert.match(rules,/match \/cut_orders\/\{orderId\}[\s\S]*?allow delete: if isAdmin\(\);/);
+  assert.match(rules,/match \/cut_orders\/\{orderId\}[\s\S]*?allow delete: if isAdmin\(\) && !paymentLocked\(\);/);
   assert.match(source('src/ProductionSheets.tsx'),/batch\.set\(orderRef,order\)/);
 });
 
@@ -254,4 +254,13 @@ test('pagamento de sexta fica por mês e data, sem a seleção visual de semanas
   assert.doesNotMatch(code,/firstFridayOfMonth\(month\)/);
   assert.doesNotMatch(code,/order-week-options|order-week-choice|order-week-current|paymentWeeks/);
   assert.match(code,/batch\.update\(doc\(db,'cut_orders',o\.id\)/);
+});
+
+test('OC paga é definitiva: sem desmarcar, editar ou excluir, e número repetido bloqueado',()=>{
+  const orders=source('src/CutOrders.tsx'), rules=source('firestore.rules'), sheets=source('src/ProductionSheets.tsx');
+  assert.doesNotMatch(orders,/undoPaid|Desmarcar pago/);
+  assert.match(orders,/if\(o&&locked\(o\)\)\{notify\(lockedMessage\(o\),true\);return;\}/);
+  assert.match(orders,/sameOcNumber\(o\.oc,row\.oc\)/);
+  assert.match(rules,/allow update: if !paymentLocked\(\) && \(\(/);
+  assert.match(sheets,/isPaymentLocked\(found\.data\(\)\)/);
 });
